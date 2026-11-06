@@ -1,0 +1,17 @@
+
+-- Running command `read_slang -F /home/siddhartha/rtlviz/docs/verification/mixed-assign-probe/compat-mode.f; hierarchy -check -top mixed_assign; proc; write_json /home/siddhartha/rtlviz/docs/verification/mixed-assign-probe/compat-mode.json' --
+
+1. Executing SLANG frontend.
+Warning: option '--compat-mode' is deprecated and without effect
+Top level design units:
+    mixed_assign
+
+    else if (en) q <= d;
+                 ^
+examples/tiny/mixed_assign.v:7: NOTE: previous assignment here
+    if (rst) q = 8'd0;
+             ^
+
+Build failed: 1 error, 1 warning
+examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment
+ERROR: Design elaboration failed; see full log for details

@@ -1,0 +1,10 @@
+{% if frontend == 'slang' %}plugin -i slang
+{% endif %}{% if frontend == 'verilog' %}{% for library in libraries %}read_verilog -sv -lib -nowb {{ library }}
+{% endfor %}{% endif %}{% if frontend == 'slang' %}read_slang -F {{ slang_args }}
+{% else %}read_verilog -sv {{ options }} {{ files }}
+{% for key, value in params.items() %}chparam -set {{ key }} {{ value }} {{ top }}
+{% endfor %}{% endif %}hierarchy -check -top {{ top }}
+proc
+opt_clean
+opt_dff
+write_json {{ output }}

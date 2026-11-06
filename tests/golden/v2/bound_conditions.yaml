@@ -1,0 +1,42 @@
+# tests/golden/v2/bound_conditions.yaml
+# Expected pair in each case is child input u -> child output y.
+module: bound_conditions
+shared:
+  module: bound_child
+  analysis_runs: 1
+  structural_delays: [1]
+  enables: [en]
+  terms: ["sel_a@0=1", "sel_b@0=0"]
+instances:
+  bound_conditions.inst_a:
+    kind: conditional
+    delays: [1]
+    feasible: true  # not proven infeasible by the literal check
+    bound_terms: ["select_a@0=1", "select_b@0=0"]
+    bound_enables: {en: en}
+  bound_conditions.inst_b:
+    kind: none_feasible
+    structural_delays: [1]
+    delays: []
+    feasible: false
+    bound_terms: ["select_a@0=1", "select_a@0=0"]
+    binding_notes: ["path infeasible in this instance: sel_a, sel_b both bound to select_a"]
+  bound_conditions.inst_c:
+    kind: exact
+    delays: [1]
+    feasible: true
+    enables: []
+    bound_enables: {en: "1'b1"}
+    bound_terms: ["select_a@0=1", "select_b@0=0"]
+    binding_notes: ["en tied 1'b1: exact"]
+working_top_checks:
+  bound_conditions.inst_b:
+    kind: conditional
+    delays: [1]
+    feasible: true
+    terms: ["sel_a@0=1", "sel_b@0=0"]
+    boundary_unconstrained: true
+  bound_conditions.inst_c:
+    kind: conditional
+    enables: [en]
+    boundary_unconstrained: true

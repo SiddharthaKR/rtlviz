@@ -1,0 +1,18 @@
+# tests/golden/v2/gated_two_stage.yaml
+# Timing assumes reset is deasserted (this module has no reset).
+module: gated_two_stage
+paths:
+  - from: u
+    to: y
+    delays: [2]
+    kind: exact
+    enables: []
+    domains: [{source: clk, edge: pos, group: null}]
+    gated: true
+    conditions:
+      - path_delay: 2
+        terms:
+          - {net: select, value: "1", offset: 0}
+          - {net: select, value: "0", offset: 1}
+        feasible: true
+        condition_timing: fixed

@@ -1,0 +1,80 @@
+[
+  {
+    "mode": "default",
+    "flags": [],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "compat-all",
+    "flags": [
+      "--compat",
+      "all"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "ERROR: disabling error 'unknown-sys-name' is unsupported with sv-elab",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "compat-vcs",
+    "flags": [
+      "--compat",
+      "vcs"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "compat-mode",
+    "flags": [
+      "--compat-mode"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "suppress-warnings",
+    "flags": [
+      "--suppress-warnings",
+      "*"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "no-error",
+    "flags": [
+      "-Wno-error"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  },
+  {
+    "mode": "no-warnings",
+    "flags": [
+      "-Wnone"
+    ],
+    "exit_code": 1,
+    "errors": [
+      "examples/tiny/mixed_assign.v:8: ERROR: non-blocking assignment to variable 'q' is not supported after previous blocking assignment",
+      "ERROR: Design elaboration failed; see full log for details"
+    ]
+  }
+]

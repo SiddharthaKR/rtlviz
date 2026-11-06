@@ -1,0 +1,174 @@
+tool-version exit 0
+regressions exit 1
+acceptance-tests exit 0
+pid exit 0
+pyrpl exit 0
+upstream-status exit 0
+{
+  "commands": {
+    "tool-version": {
+      "argv": [
+        "yosys",
+        "-V"
+      ],
+      "returncode": 0
+    },
+    "regressions": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "-m",
+        "pytest",
+        "backend/tests",
+        "-q",
+        "--tb=long",
+        "--basetemp=.rtlviz/phase1-regressions"
+      ],
+      "returncode": 1
+    },
+    "acceptance-tests": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "-m",
+        "pytest",
+        "backend/tests",
+        "-q",
+        "--basetemp=.rtlviz/phase1-acceptance-tests",
+        "--deselect=tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[slang]",
+        "--deselect=tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[auto]"
+      ],
+      "returncode": 0
+    },
+    "pid": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "scripts/phase1_acceptance.py",
+        "pid"
+      ],
+      "returncode": 0
+    },
+    "pyrpl": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "scripts/phase1_acceptance.py",
+        "pyrpl"
+      ],
+      "returncode": 0
+    },
+    "upstream-status": {
+      "argv": [
+        "git",
+        "-C",
+        "examples/pyrpl_src",
+        "status",
+        "--porcelain"
+      ],
+      "returncode": 0
+    }
+  },
+  "tiny": [
+    {
+      "fixture": "two_stage",
+      "top": "two_stage",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "fsm_counter",
+      "top": "fsm_counter",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mux_reg",
+      "top": "mux_reg",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "accumulator",
+      "top": "accumulator",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "accumulator_direct",
+      "top": "accumulator_direct",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "cdc_acc",
+      "top": "cdc_acc",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mixed_edge",
+      "top": "mixed_edge",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_sync",
+      "top": "ram_sync",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_async",
+      "top": "ram_async",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_bypass",
+      "top": "ram_bypass",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_bypass_local",
+      "top": "ram_bypass_local",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "reconverge20",
+      "top": "reconverge20",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mixed_depth",
+      "top": "mixed_depth",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "two_clock_bindings",
+      "top": "two_clock_bindings",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    }
+  ],
+  "source_unchanged": true,
+  "known_nonacceptance_tests": [
+    "backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[slang]",
+    "backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[auto]"
+  ],
+  "acceptance_passed": true
+}

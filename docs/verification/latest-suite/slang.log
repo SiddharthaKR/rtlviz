@@ -1,0 +1,86 @@
+
+-- Executing script file `/tmp/rtlviz-t7i7umyz/script.ys' --
+
+1. Executing SLANG frontend.
+Top level design units:
+    red_pitaya_top
+
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v:392: Warning: output port 'signal2_o' has no connection [-Wunconnected-output-port]
+      iq
+      ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_modulator_block.v:71: Warning: output port 'overflow' has no connection [-Wunconnected-output-port]
+firstproduct_saturation [1:0]
+^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_modulator_block.v:107: Warning: output port 'overflow' has no connection [-Wunconnected-output-port]
+    sumsaturation
+    ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_top.v:587: Warning: high-impedance state (Z) will be treated as undefined state (X) in this context
+assign daisy_p_o = 1'bz;
+                   ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_top.v:588: Warning: high-impedance state (Z) will be treated as undefined state (X) in this context
+assign daisy_n_o = 1'bz;
+                   ^
+    parameter real CLKFBOUT_PHASE = 0.000;
+                   ^
+    parameter real CLKIN1_PERIOD = 0.000;
+                   ^
+    parameter real CLKIN2_PERIOD = 0.000;
+                   ^
+    parameter real CLKOUT0_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT0_PHASE = 0.000;
+                   ^
+    parameter real CLKOUT1_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT1_PHASE = 0.000;
+                   ^
+    parameter real CLKOUT2_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT2_PHASE = 0.000;
+                   ^
+    parameter real CLKOUT3_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT3_PHASE = 0.000;
+                   ^
+    parameter real CLKOUT4_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT4_PHASE = 0.000;
+                   ^
+    parameter real CLKOUT5_DUTY_CYCLE = 0.500;
+                   ^
+    parameter real CLKOUT5_PHASE = 0.000;
+                   ^
+    parameter real REF_JITTER1 = 0.010;
+                   ^
+    parameter real REF_JITTER2 = 0.010;
+                   ^
+    parameter real VCOCLK_FREQ_MAX = 2133.000;
+                   ^
+    parameter real VCOCLK_FREQ_MIN = 800.000;
+                   ^
+    parameter real CLKIN_FREQ_MAX = 1066.000;
+                   ^
+
+Build failed: 20 errors, 5 warnings
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17002: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17004: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17006: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17008: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17010: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17012: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17014: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17016: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17018: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17020: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17022: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17024: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17026: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17028: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17030: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17038: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17040: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17042: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17044: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+../../../tmp/rtlviz-t7i7umyz/library-2.sv:17046: ERROR: value of type 'real' is unsupported for conversion to bits in this context
+ERROR: too many errors emitted, stopping now [--error-limit=]
+ERROR: Design elaboration failed; see full log for details

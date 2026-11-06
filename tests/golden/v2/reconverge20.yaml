@@ -1,0 +1,23 @@
+# tests/golden/v2/reconverge20.yaml
+# Initial publication under default budgets, before background completion.
+module: reconverge20
+initial_page_max_seconds: 5
+paths:
+  - from: u
+    to: y
+    structural_delays: [20]
+    structural_delays_complete: true
+    delays: [20]
+    delays_provisional: true
+    kind_provisional: true
+    conditions_complete: false
+    analysis_incomplete:
+      reason: condition exploration budget exhausted
+      paths_checked_max: 10000
+      paths_total: 1048576  # synthetic two-branch-per-stage graph
+      budget: {page_seconds: 5, condition_paths_per_pair: 10000}
+    required_badges: [incomplete]
+    required_text: "conditions incomplete"
+    unqualified_exact_claim: false
+outputs:
+  y: {alignment_provisional: true, emit_latency_constant: false}

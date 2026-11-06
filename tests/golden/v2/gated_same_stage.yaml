@@ -1,0 +1,26 @@
+# tests/golden/v2/gated_same_stage.yaml
+# Retain contradictory paths in IR; hide in default diagrams/path tables.
+module: gated_same_stage
+paths:
+  - from: u
+    to: y
+    structural_delays: [1]
+    delays: []
+    kind: none_feasible
+    message: "no feasible path under the literal check"
+    excluded_paths:
+      - depth: 1
+        contradiction:
+          - {net: select, value: "1", offset: 0}
+          - {net: select, value: "0", offset: 0}
+    enables: []
+    domains: [{source: clk, edge: pos, group: null}]
+    gated: false
+    conditions:
+      - path_delay: 1
+        terms:
+          - {net: select, value: "1", offset: 0}
+          - {net: select, value: "0", offset: 0}
+        feasible: false
+        condition_timing: fixed
+    visible_by_default: false

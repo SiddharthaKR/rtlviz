@@ -1,0 +1,80 @@
+
+-- Executing script file `/tmp/rtlviz-4rjquflx/script.ys' --
+
+1. Executing SLANG frontend.
+Top level design units:
+    red_pitaya_top
+
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v:392: Warning: output port 'signal2_o' has no connection [-Wunconnected-output-port]
+      iq
+      ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_modulator_block.v:71: Warning: output port 'overflow' has no connection [-Wunconnected-output-port]
+firstproduct_saturation [1:0]
+^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_modulator_block.v:107: Warning: output port 'overflow' has no connection [-Wunconnected-output-port]
+    sumsaturation
+    ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_top.v:587: Warning: high-impedance state (Z) will be treated as undefined state (X) in this context
+assign daisy_p_o = 1'bz;
+                   ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_top.v:588: Warning: high-impedance state (Z) will be treated as undefined state (X) in this context
+assign daisy_n_o = 1'bz;
+                   ^
+         if (addr==16'h130)   na_averages <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:119: NOTE: previous assignment here
+      na_averages = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+         if (addr==16'h130)   na_averages <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:119: NOTE: previous assignment here
+      na_averages = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+         if (addr==16'h130)   na_averages <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:119: NOTE: previous assignment here
+      na_averages = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+         if (addr==16'h134)   na_sleepcycles <= wdata;
+                              ^
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:120: NOTE: previous assignment here
+      na_sleepcycles = 32'd0;
+      ^
+
+Build failed: 9 errors, 5 warnings
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:138: ERROR: non-blocking assignment to variable 'na_averages' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:139: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:140: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:138: ERROR: non-blocking assignment to variable 'na_averages' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:139: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:140: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:138: ERROR: non-blocking assignment to variable 'na_averages' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:139: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v:140: ERROR: non-blocking assignment to variable 'na_sleepcycles' is not supported after previous blocking assignment
+ERROR: Design elaboration failed; see full log for details
+

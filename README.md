@@ -1,0 +1,45 @@
+# rtlviz
+
+RTL architecture tooling. Phase 1 currently provides hierarchy-preserving Yosys
+elaboration and a semantic-input cache; the visualizer arrives in later v1 phases.
+
+Primary checkout: `/home/siddhartha/rtlviz` in Ubuntu WSL. Open it with:
+
+```bash
+cd ~/rtlviz
+code .
+source ~/tools/oss-cad-suite-20261106/environment
+source .venv/bin/activate
+python -m rtlviz elaborate examples/tiny/two_stage.sv --top two_stage
+python -m pytest backend/tests -q
+python scripts/phase1_acceptance.py pid
+```
+
+The command returns one JSON object pointing to the netlist and tool log. Repeat
+it to see `cache_hit: true`. Syntax/elaboration errors exit nonzero and leave the
+previous successful cache intact. `--frontend auto` (default) tries slang, then
+retries the whole design using stock `read_verilog -sv` on failure. The response
+records the actual/requested frontends and a located fallback warning, retained
+with cache metadata. `--frontend slang` never falls back; `--frontend verilog`
+uses the stock reader for that elaboration. Explicit split children can use a
+different reader in separate processes. `--stub path.v` declares an intentional
+blackbox library.
+
+Config files support `frontend: auto | slang | verilog`, with explicit CLI flags
+taking precedence. Run `python -m rtlviz elaborate --config examples/pyrpl.yaml`
+for the public design. The approved PyRPL strategy keeps the parent design on
+stock Verilog and elaborates each distinct PWM parameterization separately with
+slang, using a generated pyslang signature-only stub in the parent run. Original
+child source is unchanged. Results derived from this split carry design-in-parts
+frontend provenance; parent PWM instances remain blackbox/unknown with the split
+reason. See `docs/phase-1-progress.md` for current acceptance evidence.
+
+The release matrix in PLAN.md is authoritative. Deferred golden specifications
+live under `tests/golden/v2/` and are excluded from v1.
+
+See `docs/phase-1-progress.md` for verification evidence and outstanding blockers.
+
+Phase 1 acceptance passes with the configured Verilog-primary/slang-child split.
+The broader slang/auto-primary split tests retain known issue P1-KI-01; see
+`docs/phase-1-progress.md` for exact commands, failures, and acceptance scope.
+Phase 2 is awaiting user review.

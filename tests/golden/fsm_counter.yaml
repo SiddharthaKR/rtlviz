@@ -1,0 +1,13 @@
+# tests/golden/fsm_counter.yaml
+module: fsm_counter
+fsm:
+  reset_state: IDLE
+  states:
+    IDLE:     {dwell: waits, on: start}
+    LOAD:     {dwell: 1}
+    CALC:     {dwell: 10, inferred: true}
+    WAIT_RDY: {dwell: waits, on: ready}
+  timing:
+    - {from: start, to: done, clocks: "12 + w", w: "clocks waiting for ready"}
+  outputs:
+    done: {type: mealy, depends_on: [state, ready]}

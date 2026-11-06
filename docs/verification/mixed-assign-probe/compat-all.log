@@ -1,0 +1,11 @@
+
+-- Running command `read_slang -F /home/siddhartha/rtlviz/docs/verification/mixed-assign-probe/compat-all.f; hierarchy -check -top mixed_assign; proc; write_json /home/siddhartha/rtlviz/docs/verification/mixed-assign-probe/compat-all.json' --
+
+1. Executing SLANG frontend.
+Top level design units:
+    mixed_assign
+
+
+Build failed: 1 error, 0 warnings
+ERROR: disabling error 'unknown-sys-name' is unsupported with sv-elab
+ERROR: Design elaboration failed; see full log for details

@@ -1,0 +1,20 @@
+# tests/golden/two_stage.yaml
+# assumes rst=0
+module: two_stage
+params: {W: 16}
+ports:
+  - {name: x, dir: in,  width: 16}
+  - {name: y, dir: in,  width: 16}
+  - {name: z, dir: in,  width: 16}
+  - {name: b, dir: out, width: 33}
+registers:
+  - {name: a, width: 17, clk: clk, reset: [sync, rst, 0]}
+  - {name: b, width: 33, clk: clk, reset: [sync, rst, 0]}
+paths:
+  - {from: x, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
+  - {from: y, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
+  - {from: z, to: b, delays: [1], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
+outputs:
+  b:
+    alignment: misaligned
+    expression: "b[t] = (x[t-2]+y[t-2])*z[t-1]"

@@ -1,0 +1,41 @@
+# tests/golden/v2/ram_bypass_external_gating.yaml
+# Instance-bound u→y results. Evidence line numbers come from the actual fixture.
+instance: ram_bypass_tied_top.ram_inst
+full_v2:
+  kind: exact
+  delays: [1]
+  modeled_delays: [1]
+  unmodeled_routes: []
+  reasons: []
+  excluded_routes:
+    - via: memory
+      element: ram
+      contradiction: [{net: use_ram, value: "1", offset: null}]
+      evidence_contains: ["use_ram tied 1'b0", "ram_bypass_tied_top.ram_inst", "ram_bypass.sv:"]
+  exclusion_note_visible: true
+subtree_v2:
+  boundary_root: ram_bypass_tied_top.ram_inst
+  kind: unavailable
+  reasons: [memory]
+  delays: null
+  modeled_delays: [1]
+  excluded_routes: []
+  unmodeled_routes:
+    - via: memory
+      element: ram
+      entry_depth: 0
+      reason: "write-to-read not modeled"
+      external_terms: [{net: use_ram, value: "1", offset: null}]
+local_constant_v1:
+  module: ram_bypass_local
+  all_scopes:
+    kind: exact
+    delays: [1]
+    modeled_delays: [1]
+    unmodeled_routes: []
+  retained_route_fixture:
+    excluded_routes:
+      - via: memory
+        element: ram
+        contradiction: [{net: USE_RAM, value: "1", offset: null}]
+        evidence_contains: ["USE_RAM", "1'b0", "ram_bypass_local.sv:"]

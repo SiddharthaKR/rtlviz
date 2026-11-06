@@ -1,0 +1,1203 @@
+--- before-release-pass
++++ PLAN.md
+@@ -13,7 +13,7 @@
+ 1. Clicking **Show architecture** above any `module` opens a correct page beside the code within a few seconds, and it refreshes on save.
+ 2. Every connection shown exists in the Yosys netlist; nothing is guessed. Inferred items (block names, groupings) are labeled `inferred`.
+ 3. It works zero-config on a single `.sv` file and with a small `rtlviz.yaml` on a multi-file project such as stock PyRPL.
+-4. Agents can answer "what drives X" or "delays from A to B" through tool calls returning a few hundred tokens.
++4. [v2 / M2] Agents can answer "what drives X" or "delays from A to B" through tool calls returning a few hundred tokens.
+ 
+ ## 2. Decisions already made
+ 
+@@ -22,7 +22,7 @@
+ | Decision | Choice | Reason |
+ | --- | --- | --- |
+ | Backend language | Python 3.10+ | Graph analysis is fastest to write and test in Python; CLI is directly usable by agents |
+-| RTL frontend | Yosys + yosys-slang plugin (OSS CAD Suite) | Exact elaboration and full synthesizable SystemVerilog; no hand-written parsing |
++| RTL frontend | Yosys with read_slang or read_verilog -sv (Decisions 21–22) | Elaborated connectivity from the selected frontend; no hand-written parsing |
+ | Frontend selection [v1] | `frontend: auto \| slang \| verilog`, default auto | auto retries the whole design with stock read_verilog -sv after a slang failure; explicit selections never switch |
+ | Editor integration | Thin TypeScript VS Code extension that spawns the Python CLI | Keeps all logic in one testable place |
+ | Wiring | One-shot CLI with JSON on stdout (v1); LSP via pygls is a later option | Simplest to build and debug |
+@@ -37,7 +37,7 @@
+ 
+ Install the latest OSS CAD Suite linux-x64 release under ~/tools/oss-cad-suite, source ~/tools/oss-cad-suite/environment from ~/.bashrc, and create the backend Python 3.10+ venv inside WSL. Validate yosys -m slang -p "help read_slang", verilator --version and iverilog -V before frontend acceptance.
+ 
+-Everything runs on the Linux server. Verify each item before Phase 1; stop and report if one fails.
++Run Phase 1 backend checks in Ubuntu WSL. Verify the OSS CAD Suite, Python venv and fixture RTL before Phase 1 acceptance. Verify extension tooling before Phase 4 and MCP dependencies before Phase 9.
+ 
+ | Item | How | Verify with |
+ | --- | --- | --- |
+@@ -54,7 +54,7 @@
+ 
+ &#91;embedded content: rtlviz architecture · extension, backend, outputs\]
+ 
+-The extension only spawns the CLI and displays results; all logic lives in the Python backend, so one IR serves the preview, the CLI and the MCP tools. Everything runs on the server under Remote-SSH.
++The extension only spawns the CLI and displays results; all logic lives in the Python backend, so one IR serves the preview, the CLI and the MCP tools. Development runs in Ubuntu WSL. Linux-server deployment runs under Remote-SSH.
+ 
+ CLI contract: stdout carries exactly one JSON object.
+ 
+@@ -118,7 +118,7 @@
+ 
+ ## 6. Intermediate representation (IR)
+ 
+-All analysis and rendering read the IR only, never raw Yosys JSON. Freeze this schema in Phase 2 and serialize it to `design_ir.json` for debugging.
++All analysis and rendering read the IR only, never raw Yosys JSON. Freeze the v1 loader and inventory schema in Phase 2 and serialize it to `design_ir.json` for debugging. The declarations below show the combined v1/v2 design. Fields tagged [v2] are future extensions. A v1 path summary records unindexed gate names and "condition timing not analyzed". The v1 context binds clock ports, records provenance, and labels instance views "parent context not applied". Use the page-level status from section 9.4.
+ 
+ ```python
+ @dataclass
+@@ -185,17 +185,17 @@
+ class ConditionTerm:
+     net: str
+     value: str
+-    offset: int | None  # stage index; None renders as ?
+-
+-@dataclass
+-class PathConditions:
++    offset: int | None  # [v2] stage index; None renders as ?; v1 omits the offset
++
++@dataclass
++class PathConditions:  # [v2]
+     path_delay: int
+     terms: list[ConditionTerm]  # symbolic conjunction for one path
+     feasible: bool  # false only for a detected literal contradiction; true is not a SAT proof
+     condition_timing: Literal["fixed", "partial", "unresolved"]
+ 
+ @dataclass
+-class ExcludedPath:
++class ExcludedPath:  # [v2]
+     depth: int
+     contradiction: list[ConditionTerm]
+ 
+@@ -203,7 +203,7 @@
+ class TimingDomain:
+     source: str
+     edge: Literal["pos", "neg"]
+-    group: str | None
++    group: str | None  # [v2]
+ 
+ @dataclass
+ class DomainSegment:
+@@ -214,39 +214,39 @@
+     recurrent: bool
+ 
+ @dataclass
+-class AnalysisIncomplete:
++class AnalysisIncomplete:  # [v2]
+     reason: str
+     paths_checked: int
+     paths_total: int | str  # exact count or lower bound such as ≥N
+     budget: dict[str, int | float | None]
+ 
+ @dataclass
+-class FactStatus:
++class FactStatus:  # [v2]
+     status: Literal["complete", "provisional", "unavailable"]
+     reason: str | None
+     based_on_revision: str | None
+ 
+ @dataclass
+ class UnmodeledRoute:
+-    via: Literal["memory", "blackbox", "cdc"]
++    via: Literal["memory", "blackbox", "cdc", "split"]
+     element: str
+     entry_depth: int | None  # structural prefix depth, not an overall timing claim
+     reason: str
+-    external_terms: list[ConditionTerm]  # only before entry/after exit; post-cut offsets are None
++    external_terms: list[ConditionTerm]  # external gates only; [v2] post-cut offsets are None
+ 
+ @dataclass
+ class ExcludedRoute:
+-    via: Literal["memory", "blackbox", "cdc"]
++    via: Literal["memory", "blackbox", "cdc", "split"]
+     element: str
+     contradiction: list[ConditionTerm]
+     evidence: list[str]  # binding/local constant, instance location and source reference
+ 
+ @dataclass
+ class RegisterDepth:
+-    fact_status: FactStatus  # status of the requested refined pair summary
+-    fact_groups: dict[str, FactStatus]  # structural, conditions, feasibility, refined delays/kind, etc.
++    fact_status: FactStatus  # status of the requested refined pair summary  # [v2]
++    fact_groups: dict[str, FactStatus]  # structural, conditions, feasibility, refined delays/kind, etc.  # [v2]
+     structural_delays: set[int] | None  # None when structural recurrence prevents a complete finite set
+-    delays: set[int] | None  # None for recurrent pairs; never a bounded unrolling
++    delays: set[int] | None  # None for recurrence or withheld timing
+     modeled_delays: set[int] | None  # modeled routes only; None for modeled recurrence
+     unmodeled_routes: list[UnmodeledRoute]
+     excluded_routes: list[ExcludedRoute]
+@@ -254,22 +254,23 @@
+     first_influence: int | None
+     history: Literal["unbounded"] | None
+     acyclic_delays: set[int]
+-    loop_lengths: list[int] | None  # optional cycle register counts, never a delay set
+-    loop_lengths_complete: bool | None
++    loop_lengths: list[int] | None  # [v2] cycle register counts
++    loop_lengths_complete: bool | None  # [v2]
+     kind: Literal["exact", "multi", "conditional", "recurrent", "fsm", "unknown", "none_feasible", "unavailable"]
+-    excluded_paths: list[ExcludedPath]
++    excluded_paths: list[ExcludedPath]  # [v2]
+     enables: list[str]
+     domains: list[TimingDomain]  # ordered along each path; retain path alternatives separately
+     blackboxes: list[str]
+     fsm_gated: bool
+     recurrent: bool  # independent of headline kind
+     segments: list[DomainSegment]  # ordered per path; never sum across domains
+-    assumptions: list[str]  # e.g. assumed (clock_groups: sys)
+-    conditions: list[PathConditions]  # retain each path's conditions, even for equal delays
++    assumptions: list[str]  # e.g. assumed (clock_groups: sys)  # [v2]
++    conditions: list[PathConditions]  # retain each path's conditions, even for equal delays  # [v2]
++    gates: list[str]  # [v1] unindexed structural annotations
+     gated: bool  # true if any retained path has conditions
+-    analysis_incomplete: AnalysisIncomplete | None
+-    delays_provisional: bool
+-    kind_provisional: bool
++    analysis_incomplete: AnalysisIncomplete | None  # [v2]
++    delays_provisional: bool  # [v2]
++    kind_provisional: bool  # [v2]
+     reason: str | None = None  # required for unknown
+     timing_formula: str | None = None  # P13 event timing for fsm
+ 
+@@ -278,7 +279,7 @@
+     pairs: dict[tuple[str, str], RegisterDepth]
+     alignment: dict[str, Literal["aligned", "misaligned", "not_applicable"]]
+     alignment_reason: dict[str, str]  # e.g. recurrent
+-    alignment_provisional: dict[str, bool]
++    alignment_provisional: dict[str, bool]  # [v2]
+ 
+ @dataclass
+ class ModuleAnalysis:
+@@ -288,13 +289,13 @@
+     symbolic_clock_domains: dict[str, TimingDomain]  # register -> port/internal source + edge
+     symbolic_reset_ports: list[str]
+     sccs: dict
+-    condition_dag: dict
++    condition_dag: dict  # [v2]
+     fsm_structure: dict
+-    register_map_decode: dict
+-    fact_groups: dict[str, FactStatus]
+-
+-@dataclass
+-class ResultIdentity:
++    register_map_decode: dict  # [v2]
++    fact_groups: dict[str, FactStatus]  # [v2]
++
++@dataclass
++class ResultIdentity:  # [v2]
+     instance_path: str  # standalone uses the selected module identity; not a claimed design instance
+     revision: str
+     scope_mode: Literal["full", "subtree", "standalone"]
+@@ -302,7 +303,7 @@
+     assumptions_hash: str
+ 
+ @dataclass
+-class InstanceContext:
++class InstanceContext:  # [v2]
+     instance_path: str
+     revision: str
+     module_analysis_key: tuple[str, str]  # ($paramod, revision)
+@@ -314,7 +315,7 @@
+     bound_summary: Summary  # final kinds, alignment and clock claims
+     cdc_entries: list["Warning"]
+     latency_eligible: dict[str, bool]
+-    fact_groups: dict[str, FactStatus]
++    fact_groups: dict[str, FactStatus]  # [v2]
+     scope_mode: Literal["full", "subtree", "standalone"]
+     boundary_root: str
+     assumptions_hash: str
+@@ -344,17 +345,17 @@
+     stale: bool = False
+     changed_files: list[str] = field(default_factory=list)
+     elaboration_inputs: list[str] = field(default_factory=list)
+-    fact_groups: dict[str, FactStatus] = field(default_factory=dict)
++    fact_groups: dict[str, FactStatus] = field(default_factory=dict)  # [v2]
+     resolved_paramod: str | None = None
+ 
+ @dataclass
+ class Design:
+     top: str; modules: dict[str, Module]; rtl_hash: str; params_key: str
+-    instance_contexts: dict[tuple[str, str, str, str, str], InstanceContext]  # ResultIdentity tuple, in declared order
++    instance_contexts: dict[tuple[str, str, str, str, str], InstanceContext]  # ResultIdentity tuple, in declared order  # [v2]
+     based_on_revision: str | None
+     current_revision: str
+     working_top: str | None
+-    fact_groups: dict[str, FactStatus]
++    fact_groups: dict[str, FactStatus]  # [v2]
+ ```
+ 
+ Rules: a parameterized module (`$paramod\fifo\DEPTH=16`) is its own `Module` with `base_name="fifo"`. Keep bit-level connectivity in `connections`; derive word-level edges in `graph.py`.
+@@ -422,16 +423,18 @@
+ frontend, JSON CLI, YAML config, semantic cache and approved whole-design auto
+ fallback implemented; PID acceptance passes. Decision 22 approves a PyRPL split:
+ verilog parent with a generated signature-only PWM stub, and separate slang
+-analysis of original PWM children by distinct parameterization. Full acceptance
+-and current verification status are in docs/phase-1-progress.md; Phase 1 remains
+-incomplete pending edge-case verification.
++analysis of original PWM children by distinct parameterization. The scoped Phase 1 gate passed in Ubuntu WSL. The 19 selected acceptance
++tests, 14 v1 tiny source elaborations, PID and the full configured PyRPL split
++passed. The wider suite has two known width failures when slang is primary,
++including auto selecting slang. See docs/phase-1-progress.md for commands and
++evidence. Stop here for review before Phase 2.
+ 
+ - Install and verify OSS CAD Suite (section 3).
+ - Write `yosys/script.ys.j2`:
+ 
+ ```text
+ plugin -i slang                      # omit in fallback mode
+-read_slang {{files}} --top {{top}} {{defines}} {{includes}}
++read_slang --keep-hierarchy {{files}} --top {{top}} {{defines}} {{includes}}
+ hierarchy -top {{top}}
+ proc
+ opt_clean
+@@ -441,20 +444,22 @@
+ 
+ - Never run `flatten`, `synth`, `techmap`, `wreduce`, `share` or `opt -full`: they destroy the word-level view or change source widths.
+ - Do not run memory_dff or other memory transformations that move output registers into read ports. Load whichever memory representation the frontend emits ($mem_v2 or separate $memrd_v2/$memwr_v2/$meminit_v2); associate split cells by memory identity. Preserve explicit post-read $dff stages and count each exactly once. Validate the frontend's actual read-port representation in the RAM fixtures.
+-- Load Xilinx primitive blackboxes before elaboration (Yosys ships them under `share/xilinx/cells_xtra.v` / `cells_sim.v`); confirm how `read_slang` picks up modules already loaded as blackboxes, and document the working command.
++- Load Xilinx primitive interfaces with the frontend selected for that process. Verilog uses read_verilog -sv -lib -nowb. Slang uses generated signature libraries via -v and --blackboxed-module. Source interfaces come from the OSS CAD Suite libraries. See docs/phase-1-progress.md for verification.
+ - `frontend.py` caches JSON under `.rtlviz/cache/` using the revision identity below plus effective elaboration arguments (including CLI parameter/define overrides).
+ - Revision identity (Decision 10, revised by Decision 16 [v1]): hash only semantic inputs from category 1 in section 9.8: RTL/includes/stubs, semantic configuration and frontend/analyzer versions. Do not hash the whole rtlviz.yaml file. Record the complete dependency manifest and effective config snapshot for provenance. Renderer-only updates and run/presentation settings do not invalidate analysis.
+ - Track staleness per module against its own elaboration inputs and transitive child dependencies. Changed child inputs invalidate ancestors; unrelated siblings with unchanged inputs stay fresh. Keep last-successful dependency manifests when elaboration fails, so syntax errors do not erase invalidation information. index.md marks stale modules. Global configuration/tool changes invalidate modules whose elaboration depends on them.
+-- Resolve working_top against the last successful full-design hierarchy: carry the selected instance's resolved parameters, defines and $paramod identity into subtree elaboration. Never silently substitute module defaults. Retain hierarchy_revision and instance path as provenance. Map boundary clock ports to parent clock sources/edges through instance connections, while treating ordinary boundary inputs as unconstrained. See section 9.6 for selection errors and standalone behavior.
+-- **Accept [v1]:** tiny, `red_pitaya_pid_block.v` (with its filter block or a blackbox), and the stock PyRPL top with the Decision 22 PWM split pass acceptance. Results include `$mul`, `$sdff`/`$dff` and `$pmux` where applicable; repeated runs hit the cache, parameter-distinct PWM children are analyzed separately, unchanged signatures share analysis, and all split-derived results disclose design-in-parts frontend provenance.
++- [v2, section 9.6] Resolve working_top against the last successful full-design hierarchy: carry the selected instance's resolved parameters, defines and $paramod identity into subtree elaboration. Never silently substitute module defaults. Retain hierarchy_revision and instance path as provenance. Map boundary clock ports to parent clock sources/edges through instance connections, while treating ordinary boundary inputs as unconstrained. See section 9.6 for selection errors and standalone behavior.
++- [v1] Use a standalone module with defaults or explicit parameters when selecting working_top. Label it standalone and defer inherited instance paths to v2.
++- **Accept [v1]:** tiny, `red_pitaya_pid_block.v` (with its filter block or a blackbox), and the stock PyRPL top with the Decision 22 PWM split pass acceptance. Results include `$mul`, `$sdff`/`$dff` and `$pmux` where applicable; repeated runs hit the cache, parameter-distinct PWM children are analyzed separately, instances with identical parameters share analysis, and all split-derived results disclose design-in-parts frontend provenance.
+ 
+ ### Phase 2: IR and inventory pages
+ 
+ - `loader.py`: Yosys JSON → IR (section 6), including `src` parsing and `$paramod` names.
+ - `regs.py`: map `$dff`, `$adff`, `$sdff`, `$dffe`, `$sdffe`, `$adffe` to `Reg` with clock, edge, reset kind/value and enable.
+-- Templates for page sections: front matter, Summary (manual region), Ports, Parameters, Hierarchy, Registers, Warnings (section 9).
++- [v1] Render the Decision 22 child page separately from its original-source netlist. Preserve the parent cut, stub port widths and design-in-parts provenance.
++- Templates for page sections: front matter, Summary (manual region), Ports, Parameters, Hierarchy, Registers, Warnings from the frontend (section 9). Specialized warning analysis is v2.
+ - Source links as relative paths with `#L<line>` so VS Code opens the file at that line.
+-- CLI: `python -m rtlviz gen <file-or-dir> [--top X] [--working-top top.path.instance] [--out docs/rtlviz] [--json]`. Explicit standalone selection: `rtlviz gen <file> --module M`; --module and --working-top select distinct modes and must not be silently interchanged.
++- CLI [v1]: `python -m rtlviz gen <file-or-dir> [--top X] [--out docs/rtlviz]`. Use `--module M` or standalone `working_top` for module selection. [v2] `--working-top top.path.instance` selects an inherited instance scope.
+ - **Accept [v1]:** PID page lists every port and register exactly as in the RTL (hand-checked); every link opens the correct line; regenerating with unchanged RTL produces a byte-identical file.
+ 
+ ### Phase 3: Zero-config mode and workspace index
+@@ -462,7 +467,7 @@
+ - `index.py`: scan the workspace with pyslang (syntax only, fast) for module definitions and instantiations; cache as `.rtlviz/index.json`, rebuilt incrementally on file change.
+ - Top auto-detect: modules defined but never instantiated; skip testbench-like modules (no ports, contains `initial` with delays). If several remain, use the one under the cursor or the file's first.
+ - Unresolved instances: search the index; if absent, generate a blackbox stub from the instantiation's port names (widths `unknown`) and add a warning.
+-- `rtlviz.yaml` is optional: `top`, `files`, `include_dirs`, `defines`, `params`, `stubs`, `blocks` (label overrides), `port_qformats`, `regmap`, `display_depth` (default 1, display only), `working_top` (optional subtree scope), `analysis_budgets` (Decision 9), and optional `clock_groups` (all claims depending on a group labeled "assumed (clock_groups: <name>)").
++- [v1] Optional config includes top, files, include_dirs, defines, params, stubs, blackbox_primitives, frontend, split_modules, blocks, display_depth, standalone working_top and a simple timeout. [v2] regmap, port_qformats, analysis_budgets, clock_groups and inherited instance selection follow section 9.8. Known deferred features report unavailable in v1.
+ - **Accept [v1]:** `rtlviz gen examples/single_sv/<file>.sv` works with no config; a file instantiating a module from another folder resolves it via the index.
+ 
+ ### Phase 4: VS Code extension shell
+@@ -470,24 +475,29 @@
+ - Scaffold with `yo code` (TypeScript). `extensionKind: ["workspace"]`.
+ - Commands: `rtlviz.showArchitecture` (current module), `rtlviz.generateAll`, `rtlviz.openIndex`.
+ - CodeLens "Show architecture" above every `module` declaration (regex on the document is enough for placement).
+-- `backend.ts`: spawn `python -m rtlviz ... --json` with the configured interpreter; stdout = JSON result only, stderr → Output channel "rtlviz"; timeout appropriate to initial/background/deep mode (no timeout for explicit --no-budget); cancel the previous run if a new save arrives (debounce 500 ms).
+-- Open the initial result with `markdown.showPreviewToSide` within the configured 5-second generation target, then launch background refinement (up to 60 seconds per module). Refresh the page automatically; show incomplete badges until refinement completes. Associate jobs with source/config revisions and cancel stale jobs. Each CLI invocation still emits one JSON object; background refinement uses a separate invocation.
++- `backend.ts`: spawn `python -m rtlviz ... --json` with the configured interpreter; stdout = JSON result only, stderr → Output channel "rtlviz"; use the v1 per-module timeout; cancel the previous run if a new save arrives (debounce 500 ms).
++- [v1] Open the page with `markdown.showPreviewToSide` on successful generation. Target 5 seconds for PID regeneration and report timeout at page level.
++- [v2] Open the initial result with `markdown.showPreviewToSide` within the configured 5-second generation target, then launch background refinement (up to 60 seconds per module). Refresh the page automatically; show incomplete badges until refinement completes. Associate jobs with source/config revisions and cancel stale jobs. Each CLI invocation still emits one JSON object; background refinement uses a separate invocation.
+ - If elaboration is still running, retain the last successful page with a prominent stale banner and changed-file list. First use shows an analysis-in-progress page. A failure retains previous facts beneath the error; if no previous result exists, show only the error. Follow section 9.4 for revision metadata, source-link notes and diagnostics.
+ - Register Mermaid via `contributes.markdown.markdownItPlugins` and `markdown.previewScripts` using the bundled `media/mermaid.min.js`; no dependency on another Mermaid extension.
+ - Settings: `rtlviz.pythonPath`, `rtlviz.yosysPath`, `rtlviz.outputDir`, `rtlviz.autoGenerateOnSave`, `rtlviz.maxDiagramNodes` (default 30).
+-- **Accept [v1]:** over Remote-SSH, clicking the CodeLens on the PID module shows its page; saving the file refreshes it; a Yosys error appears in the Output channel and a status-bar error item.
+-
+-### Phase 5: Block diagrams
++- **Accept [v1]:** in VS Code WSL, clicking the CodeLens on the PID module shows its page; saving the file refreshes it; a Yosys error appears in the Output channel and a status-bar error item.
++
++### Phase 5a / 5b: Timing analysis and block diagrams [v1]
++
++P5a implements graph, SCC, delay-set DP, supported memory timing and shared symbolic-clock summaries. P5b adds grouping and rendering after P4.
+ 
+ - `graph.py`: word-level DiGraph per module; nodes = ports, cells, child instances; edges = nets with width and signedness.
+-- `loops.py`: SCC detection (section 8.1). `blocks.py`: cone partitioning (section 8.2) with YAML label overrides.
++- [P5a] `loops.py`: SCC detection (section 8.1).
++- [P5b] `blocks.py`: cone partitioning (section 8.2) with YAML label overrides.
+ - `mermaid.py`: top diagram at block granularity; per-block sub-diagrams; edge labels `name [msb:0] s|u`; registers drawn distinctly; memories as `depth × width` blocks; ≤ `maxDiagramNodes` per diagram, else split.
+ - Diagrams and path tables display the delay kinds and labels from section 8.3; mark misaligned outputs visibly.
+-- **Accept [v1]:** PID page shows filter → error → P / I branches → sum → saturation, with the integrator marked as a recurrence; the D path is absent at `DERIVATIVE=0` and present when `params: {DERIVATIVE: 1}`; no diagram exceeds 30 nodes on PyRPL modules.
+-
+-### Phase 6: Large designs
+-
+-- `summary.py`: port-to-port summaries per module and hierarchical composition (section 8.4).
++- **Accept P5a [v1]** when the v1 fixtures verify delay sets, recurrence, edge-aware domains, memory route cuts and clock-port binding without v2 refinement.
++- **Accept P5b [v1]:** PID page shows filter → error → P / I branches → sum → saturation, with the integrator marked as a recurrence; the D path is absent at `DERIVATIVE=0` and present when `params: {DERIVATIVE: 1}`; no diagram exceeds 30 nodes on PyRPL modules.
++
++### Phase 6: Large designs [v2]
++
++- `summary.py`: extend v1 summaries with full v2 hierarchical context and composition (section 8.4).
+ - Collapse identical sibling instances (same module + params, generate loops) into one `array` block labeled `×N`.
+ - Bundle multiple nets between the same pair of instances into one labeled edge.
+ - `index.md`: hierarchy tree with a link to every module page; one shared module page per unique parameterization, grouped under its base module, plus instance views linked from parent diagrams.
+@@ -499,24 +509,24 @@
+ - CLI: `rtlviz path <file> --from A --to B`, `rtlviz cone <file> --of X`, `rtlviz load <file> --of X`, each across hierarchy using summaries.
+ - Output a small query page (`docs/rtlviz/queries/<name>.md`) with a diagram and a path table (nodes, registers, per-input delay sets, kinds, enables, domains, alignment, source links).
+ - Extension: right-click on a selected signal → "Show drivers (cone)" / "Show loads"; command "Trace path" with quick-pick of ports.
+-- Add right-click "Analyze this path fully" and `rtlviz path --deep` for one pair (30-second budget); `--deep --no-budget` removes time/path limits. Deep mode resumes refinement where possible; completion means exhaustive analysis, not merely command success.
++- [v2] Add right-click "Analyze this path fully" and `rtlviz path --deep` for one pair (30-second budget); `--deep --no-budget` removes time/path limits. Deep mode resumes refinement where possible; completion means exhaustive analysis, not merely command success.
+ - **Accept [v2]:** initial incomplete results refine in the background and update automatically; capped results retain badges; deep mode and cancellation respect configured budgets.
+-- **Accept [v1]:** `path` delay sets and kinds agree with Phase 5/6 results; queries on cached designs return in under 1 s.
+-
+-### Phase 8: Register maps
++- **Accept [v1]:** `path` delay sets and kinds agree with P5a/P5b v1 results and disclose unmodeled hierarchy cuts; queries on cached designs return in under 1 s.
++
++### Phase 8: Register maps [v2]
+ 
+ - Local matcher (section 8.5) for Red Pitaya-style `addr/wen/wdata` buses and Xilinx AXI-Lite slave templates.
+ - Compose full addresses through the hierarchy: base region + module offset + local offset.
+ - Driver diff: parse PyRPL Python modules with `ast` for register definitions (address, name, bits) and report matches, missing and conflicting entries.
+ - **Accept [v2]:** PID local map matches its RTL decode; composed PyRPL map matches the Python definitions, with a diff report for any mismatch.
+ 
+-### Phase 9: Agent tools
++### Phase 9: Agent tools [v2]
+ 
+ - `--format compact`: dense text, no Mermaid, one fact per line, source refs as `file:line` (section 9).
+ - `mcp_server.py` (stdio) exposing `rtl_ports`, `rtl_cone`, `rtl_path`, `rtl_regmap`, `rtl_summary`; each returns compact text, capped at about 2,000 tokens with a truncation note.
+ - **Accept [v2]:** a local agent answers "what drives the DAC output?" for PyRPL using only these tools.
+ 
+-### Phase 10: Warnings
++### Phase 10: Warnings [v2]
+ 
+ - `fixedpt.py`: annotate right shifts / slices as `×2^-k`, flag truncation without rounding, sign-extension gaps, and port width mismatches.
+ - `cdc.py`: tag each register with its clock net; list nets crossing between registers of different clocks with no synchronizer pattern (two flops in the destination domain).
+@@ -524,7 +534,7 @@
+ - Extension: publish warnings as Diagnostics on the source lines.
+ - **Accept [v2]:** every truncation in the PID P/I paths is annotated with its source line; an injected unsynchronized crossing in a test file is flagged.
+ 
+-### Phase 11: Instance template and testbench skeleton
++### Phase 11: Instance template and testbench skeleton [v2]
+ 
+ - Refuse stale results by default for both instance and testbench generation. `--allow-stale` explicitly overrides and writes a stale warning, based_on_revision and current_revision into the generated file header. Freshness does not remove the existing provisional-analysis restrictions on LATENCY.
+ - Require fresh + complete ports and parameters, not completion of all path analysis. Instance and TB skeleton generation can proceed while conditions refine. LATENCY additionally requires fresh + complete facts for every pair it depends on, plus the existing exact/aligned/non-recurrent rules; otherwise omit it and add a comment explaining why. --allow-stale does not waive completeness requirements or authorize stale LATENCY claims.
+@@ -540,7 +550,7 @@
+ - After P8, add register helpers (`write_reg(addr, val)`, `read_reg(addr)`).
+ - **Accept [v2]:** skeletons for the PID block and `examples/tiny/fsm_counter.sv` compile with `verilator --lint-only` and `iverilog -g2012` with zero errors and no hand edits; every width and parameter name matches the RTL.
+ 
+-### Phase 12: Lint loop helper
++### Phase 12: Lint loop helper [v2]
+ 
+ - `rtlviz lint <files...>`: runs `verilator --lint-only -Wall` (fallback `iverilog -g2012`) and returns JSON: file, line, code, message, plus the 5 source lines around each error. Errors first, deduplicated, at most 10 per call.
+ - MCP tool `rtl_lint`.
+@@ -565,7 +575,7 @@
+ - MCP tool `rtl_fsm`.
+ - **Accept [v1]:** FSM timing is a dedicated analysis, not general stage-indexed path-condition enumeration. On `examples/tiny/fsm_counter.sv`, reports LOAD = 1 clock, CALC = 10 clocks (inferred), IDLE and WAIT\_RDY as waits, and start → done = 12 + w.
+ 
+-### Phase 14: Facts diff
++### Phase 14: Facts diff [v2]
+ 
+ - Compare instance-bound facts by instance path; never substitute a module-wide timing result.
+ - Across revisions, require identical scope_mode, boundary_root and assumptions_hash. Refuse ordinary diffs between differing scopes or assumptions; switching either is never an RTL change. Use the separate compare-scope view for same-revision full/subtree comparisons.
+@@ -577,7 +587,7 @@
+ - Add to `AGENTS.md`: after editing RTL, run the facts diff and confirm every change is intended before reporting done.
+ - **Accept [v2]:** adding one pipeline register to `examples/tiny/two_stage.sv` reports the changed per-input delay sets, any resulting alignment change, and the new register, with no unrelated changes.
+ 
+-### Phase 15: Value check (decision gate at the end of Milestone 2)
++### Phase 15: Value check (decision gate at the end of Milestone 2) [v2]
+ 
+ - **Accept [v2]:** run the evaluation and report its scores; apply only implemented release capabilities. v1 does not wait for agent-tool evaluation.
+ 
+@@ -601,6 +611,8 @@
+ 
+ ## 8. Algorithm specifications
+ 
++Sections 8.5–8.6 specify v2 register-map and fixed-point analysis. Sections 8.1–8.4 and 8.7–8.8 specify the v1 algorithms and marked v2 extensions.
++
+ Let G = (V, E) be a module's word-level graph: V = ports ∪ cells ∪ instances, E = nets directed driver → load. R ⊆ V is the set of register cells.
+ 
+ ### 8.1 Loops (SCC)
+@@ -614,7 +626,7 @@
+ 
+ Before collapsing a recurrent SCC, preserve its internal graph and per-entry/per-exit minimum register depths, including condition alternatives needed for the literal feasibility check. Count boundary registers consistently, exactly once. Preserve the shortest route not proven infeasible, not merely a raw shortest route that could fail the check. Use these distances for first_influence after collapse; the collapsed SCC must not be treated as a zero-depth node.
+ 
+-Optionally enumerate simple cycles with a cap (e.g. Johnson's algorithm, maximum 16 cycles) and store their register counts as loop_lengths. Set loop_lengths_complete=false when the cap is hit. This is supplementary information, never an enumeration of all recurrent delays.
++[v2] Optionally enumerate simple cycles with a cap (e.g. Johnson's algorithm, maximum 16 cycles) and store their register counts as loop_lengths. Set loop_lengths_complete=false when the cap is hit. This is supplementary information, never an enumeration of all recurrent delays.
+ 
+ ### 8.2 Functional grouping (cone partitioning)
+ 
+@@ -634,7 +646,7 @@
+ 
+ `structural_delays(u→y) = {number of registers on p : p is a structural path from u to y}`.
+ 
+-`D(u→y) = delays(u→y) = {number of registers on p : p is not proven infeasible by the literal check}`.
++`D(u→y) = delays(u→y) = {number of registers on p : p is retained after the release-appropriate feasibility check (v1 module-local constants, v2 indexed literals)}`.
+ 
+ For free-running registers, D describes possible structural influence from u[t−d] to y[t], subject to each path's conditions. It does not guarantee delivery. Classify each connected (input, output) pair as one kind:
+ 
+@@ -649,21 +661,21 @@
+ | none_feasible | Structural paths exist, but all are proven infeasible by the literal check | "no feasible path under the literal check"; no timing claim |
+ | unavailable | Query requires unmodeled memory write-to-read behavior | No timing claim; reason: memory write-to-read requires address, enable and collision modeling |
+ 
+-**Kind precedence (Decision 7), first match wins:** none_feasible (no structural path survives the literal check), unknown (any retained path crosses domains or a blackbox), fsm (gated by an extracted FSM), recurrent (any retained path enters a register-containing SCC), conditional (non-constant register enable on a retained path), multi (free-running, more than one delay), exact (free-running, one delay). The table describes each category; this ordering selects the single headline label.
+-
+-Decisions 17–18 extend headline precedence: none_feasible only if all actual candidate routes are proven infeasible; otherwise unavailable if any retained route requires memory write-to-read modeling; otherwise unknown for any retained CDC/blackbox route; then fsm, recurrent, conditional, multi, exact as above. Detect unsupported relations before treating a cut graph as "no path". An intentional modeling boundary is not proof of infeasibility. reasons lists every unmodeled route type, even when memory determines the headline.
+-
+-**Modeled and unmodeled route split (Decision 18 [v1]).** During structural DP, tag memory write→read, blackbox and timing-domain crossing cut points. Preserve those routes as unsupported-relation metadata rather than synthesizing a timing edge. Accumulate modeled_delays only from end-to-end routes that avoid such cuts, with their enables, conditions, recurrence and per-fact status. Record each unmodeled route's via, element, structural entry_depth from the input and reason. Keep alternative prefix depths distinct; do not silently pick one if multiple prefixes reach a cut. Entry depth describes only the prefix, never the missing segment or the full pair.
+-
+-If unmodeled_routes is nonempty, overall delays=null and first_influence=null; withhold every overall delay-set, minimum-clock-bound, alignment and LATENCY claim. The unmodeled route may be faster than a known bypass. Report a modeled-route minimum only as a route-local fact, e.g. "bypass route: 1 clk", subject to its conditions and enable qualifications. Both modeled_delays and unmodeled_routes are always present in tool responses, including empty lists where appropriate. modeled_delays is complete only for modeled routes once their feasibility refinement is complete; budgets retain provisional flags. For modeled recurrence, keep modeled_delays=null and use the Decision 6 recurrence metadata, never a finite approximation.
++**Kind precedence (Decision 7), first match wins:** none_feasible (no actual route survives the release-appropriate feasibility check), unknown (any retained path crosses domains, a blackbox or a configured split), fsm (gated by an extracted FSM), recurrent (any retained path enters a register-containing SCC), conditional (non-constant register enable on a retained path), multi (free-running, more than one delay), exact (free-running, one delay). The table describes each category; this ordering selects the single headline label.
++
++Decisions 17–18 extend headline precedence: none_feasible only if all actual candidate routes are proven infeasible; otherwise unavailable if any retained route requires memory write-to-read modeling; otherwise unknown for any retained CDC/blackbox/split route; then fsm, recurrent, conditional, multi, exact as above. Detect unsupported relations before treating a cut graph as "no path". An intentional modeling boundary is not proof of infeasibility. reasons lists every unmodeled route type, even when memory determines the headline.
++
++**Modeled and unmodeled route split (Decision 18 [v1]).** During structural DP, tag memory write→read, blackbox, configured split and timing-domain crossing cut points. Preserve those routes as unsupported-relation metadata rather than synthesizing a timing edge. Accumulate modeled_delays only from end-to-end routes that avoid such cuts, with their enables, conditions, recurrence and, in v2, per-fact status. Record each unmodeled route's via, element, structural entry_depth from the input and reason. Keep alternative prefix depths distinct; do not silently pick one if multiple prefixes reach a cut. Entry depth describes only the prefix, never the missing segment or the full pair.
++
++If unmodeled_routes is nonempty, overall delays=null and first_influence=null; withhold every overall delay-set, minimum-clock-bound, alignment and LATENCY claim. The unmodeled route may be faster than a known bypass. Report a modeled-route minimum only as a route-local fact, e.g. "bypass route: 1 clk", subject to its conditions and enable qualifications. Both modeled_delays and unmodeled_routes are always present in tool responses, including empty lists where appropriate. In v1, modeled_delays reflects the structural calculation after module-local constant pruning. In v2, modeled_delays is complete only once modeled-route feasibility refinement completes. Budgets retain provisional flags. For modeled recurrence, keep modeled_delays=null and use the Decision 6 recurrence metadata, never a finite approximation.
+ 
+ Keep acyclic_delays and per-domain segments: the former describes modeled acyclic alternatives, and the latter preserves known local portions of unmodeled CDC routes. Neither is an overall timing claim. Structural topology/depth facts may remain inspectable, explicitly distinguished from unavailable overall timing. An output reached by an unmodeled route has no alignment claim; represent alignment=not_applicable with reason=unmodeled_routes.
+ 
+ Path tables show "timing withheld: memory route via ram0" plus "modeled: bypass 1 clk". Diagrams label known bypass edges with their local timing and mark the output "timing incomplete". Show the memory ingress and egress through its block with "write→read: not modeled", but do not draw an internal timing-connectivity edge. CDC and blackbox routes similarly disclose their cut and available local facts. This timing-incomplete marker denotes a modeling limitation; keep it distinct from a provisional budget-exhaustion badge.
+ 
+-**External gating of unmodeled routes (Decision 19 [v2, with a v1 subset]).** Collect only known external condition terms before entry into and after exit from each unmodeled element; never inspect or invent internal memory, blackbox or CDC timing conditions. Terms after the cut have offset=None (`?`), because the element's delay is unknown. Preserve any known offsets before entry.
+-
+-A constant may contradict a term at any offset: use_ram bound to 0 violates use_ram@?=1. Aliasing alone proves a contradiction only for the same canonical net with opposite values at known, equal offsets. Terms with unknown offsets never contradict one another through aliasing. If the external check cannot prove a contradiction, retain the route and withhold overall timing.
++**External gating of unmodeled routes (Decision 19 [v2, with a v1 subset]).** Collect only known external condition terms before entry into and after exit from each unmodeled element; never inspect or invent internal memory, blackbox or CDC timing conditions. In v1 use unindexed terms with locally evidenced constant contradictions. In v2, terms after the cut have offset=None (`?`), because the element's delay is unknown. Preserve any known offsets before entry.
++
++[v2 indexed form] A constant may contradict a term at any offset: use_ram bound to 0 violates use_ram@?=1. Aliasing alone proves a contradiction only for the same canonical net with opposite values at known, equal offsets. Terms with unknown offsets never contradict one another through aliasing. If the external check cannot prove a contradiction, retain the route and withhold overall timing.
+ 
+ Move a proven-pruned route from unmodeled_routes to excluded_routes, retaining via, element, contradiction and evidence. Evidence names the local constant or parent binding, instance location and source file:line, e.g. "use_ram tied 1'b0 at top.dsp (rtl/top.v:120)". Recompute reasons from remaining unmodeled routes; if none remain, recompute ordinary delays, kind, alignment and LATENCY eligibility from retained modeled routes under all existing completeness/freshness rules. Keep exclusion notes visible even when overall timing becomes exact. If no routes remain at all, use none_feasible rather than inventing a timing claim.
+ 
+@@ -673,37 +685,41 @@
+ 
+ Always report orthogonal metadata regardless of headline kind: recurrent, first_influence per domain segment, history and loop lengths, enables, ordered domains along each path, blackboxes, fsm_gated, stage-indexed conditions and excluded paths. Preserve different path alternatives instead of inventing a merged domain order. A headline unknown or fsm must not erase known recurrence facts. The null-delay and alignment rules for recurrence depend on recurrent=true, not on the headline kind.
+ 
+-Clock-bound invariant: min(D) for a nonempty finite set, or first_influence for recurrence, is a lower bound on clocks only for fully known paths (no blackbox) within a single domain. No combined clock claim is made across domains or through blackboxes. Split cross-domain paths into ordered domain segments and compute local facts independently; never sum segments into a clock total. Each segment's register count is valid only within its domain. Across unresolved domains or blackboxes, condition offsets cannot share a global edge index; retain segment-local information without inventing a total timeline.
++Clock-bound invariant: min(D) for a nonempty finite set, or first_influence for recurrence, is a lower bound on clocks only for fully known paths (no blackbox) within a single domain. Withhold combined clock claims across domains, blackboxes and configured splits. Split cross-domain paths into ordered domain segments and compute local facts independently; never sum segments into a clock total. Each segment's register count is valid only within its domain. Across unresolved domains or blackboxes, condition offsets cannot share a global edge index; retain segment-local information without inventing a total timeline.
+ 
+ For an enabled accumulator in clk_a sampled by one register in clk_b: kind=unknown, recurrent=true, enables=[en], domains=[clk_a, clk_b]; clk_a has first influence ≥1 with enable en and recurrent loop 1, while clk_b has one register. Report no total. Unknown edges show `CDC` or `blackbox` plus the strongest available local hint, e.g. `CDC | clk_a ≥1⟲ en, clk_b 1`.
+ 
+-Optional rtlviz.yaml clock_groups declares equivalent active capture edges: identical period and coincident active edges, not merely equal frequency. Members are net:edge pairs, e.g. `{sys: ["clk_a:pos", "clk_b:pos"]}` or `{sys_inv: ["clk_a:pos", "clk_c:neg"]}`. Registers whose resolved (source, edge) maps to the same group form one timing domain. Combined clock claims within that group carry `assumed (clock_groups: <name>)`. Default: no groups; distinct resolved (source, edge) pairs are distinct domains. Validate that every listed net exists and report unknown nets as configuration errors. These declarations are user assumptions, not proved relationships. Other phase or frequency relationships are not expressible in v1.
++[v2] Optional rtlviz.yaml clock_groups declares equivalent active capture edges: identical period and coincident active edges, not merely equal frequency. Members are net:edge pairs, e.g. `{sys: ["clk_a:pos", "clk_b:pos"]}` or `{sys_inv: ["clk_a:pos", "clk_c:neg"]}`. Registers whose resolved (source, edge) maps to the same group form one timing domain. Combined clock claims within that group carry `assumed (clock_groups: <name>)`. Default: no groups; distinct resolved (source, edge) pairs are distinct domains. Validate that every listed net exists and report unknown nets as configuration errors. These declarations are user assumptions, not proved relationships. v1 always uses the resolved source/edge pair and reports group-dependent claims unavailable. Phase and frequency relationships beyond equivalent active edges are out of scope here.
+ 
+ Promise wording for exact: "If u[t] influences y, it does so exactly d clock edges later (outside reset). It can only influence y when the listed path conditions hold."
+ 
+ All timing assumes reset is deasserted. State this once per page and once per tool-response header, not per path. Reset nets (any net feeding SRST/ARST ports, or identified by register analysis) are control, never data: exclude them from the data-path graph, delay sets and path conditions. Preserve reset metadata in the inventory IR.
+ 
+-During path enumeration, collect the select inputs of every `$mux`/`$pmux` traversed through a data branch, with the required polarity. Report each path's terms as a symbolic conjunction, without solving them. Different paths retain their own conditions even when their delays coincide. A constant alternative, such as `pause_p ? 0 : product`, is ordinary gating (`pause_p=0` for the product path). Select inputs also have influence paths: do not condition a select-origin path on its own value. For `q <= select ? u : v`, u→q is exact {1} with [select=1], v→q is exact {1} with [select=0], and select→q is exact {1} with no conditions.
++[v1] Propagate unindexed gate names during structural DP. An ordinary mux gate does not change an exact kind. For the example below, report u→q and v→q as exact {1} with "gated by: select" and "condition timing not analyzed"; select→q is ungated.
++
++[v2] During path enumeration, collect the select inputs of every `$mux`/`$pmux` traversed through a data branch, with the required polarity. Report each path's terms as a symbolic conjunction, without solving them. Different paths retain their own conditions even when their delays coincide. A constant alternative, such as `pause_p ? 0 : product`, is ordinary gating (`pause_p=0` for the product path). Select inputs also have influence paths: do not condition a select-origin path on its own value. For `q <= select ? u : v`, u→q is exact {1} with [select=1], v→q is exact {1} with [select=0], and select→q is exact {1} with no conditions.
+ 
+ Normalize hold muxes (`q <= en ? d : q`) consistently with `$dffe` produced by `opt_dff`: they are conditional because of the register enable, not ordinary mux path conditions. `conditional` remains reserved for register enables and stalls; ordinary gating does not change an exact path's kind. `gated` is true if any retained path has conditions.
+ 
+-Proving conditions satisfiable or always true, and proving guaranteed delivery, are out of scope for v1. Possible later approaches: Yosys sat or SymbiYosys. The literal contradiction check below is the only v1 feasibility check; feasible=true means no literal contradiction found, not proven satisfiable.
+-
+-**Stage-indexed conditions (Decision 4).** For a path with registers r1..rd, stage k (0 ≤ k ≤ d) is the combinational logic between register k and register k+1. Stage 0 precedes r1; stage d follows rd and precedes output y. If the input sample is captured into r1 at edge t, a condition in stage k refers to the select value sampled at edge t+k. At stage d, it is the value in the cycle the output is observed. Track the register count so far during path enumeration and attach that offset to each select term. Reference the named select net without expanding it, even if it is itself registered. Render single-bit terms as `net@k=value`, and multi-bit or `$pmux` terms as `sel@k==const`.
++Proving conditions satisfiable or always true, and proving guaranteed delivery, are out of scope for v1. Possible later approaches: Yosys sat or SymbiYosys. v1 prunes only locally evidenced constant contradictions. In v2, feasible=true means the indexed literal check found no contradiction.
++
++**Stage-indexed conditions (Decision 4 [v2]).** For a path with registers r1..rd, stage k (0 ≤ k ≤ d) is the combinational logic between register k and register k+1. Stage 0 precedes r1; stage d follows rd and precedes output y. If the input sample is captured into r1 at edge t, a condition in stage k refers to the select value sampled at edge t+k. At stage d, it is the value in the cycle the output is observed. Track the register count so far during path enumeration and attach that offset to each select term. Reference the named select net without expanding it, even if it is itself registered. Render single-bit terms as `net@k=value`, and multi-bit or `$pmux` terms as `sel@k==const`.
+ 
+ For `a <= select ? u : 0; y <= select ? 0 : a;`, u→y is exact {2}, with `select@0=1` and `select@1=0`, feasible=true. These terms are compatible because they refer to different stages.
+ 
+ Run a literal contradiction check per path: opposite values for the same net at the same fixed offset mark the path feasible=false. Keep the path in the IR, hide it from diagrams and path tables by default, and expose it on request. Terms at different offsets never contradict. Unknown offsets (`?`) do not establish that two conditions refer to the same time and must not be used to infer a contradiction.
+ 
+-**Feasibility filtering (Decision 5).** Retain every structural path in the IR, including its feasible flag. Store structural_delays and delays separately per pair, and record excluded_paths as depth plus contradiction terms. Derive kind, alignment, min/max, labels, P11 LATENCY constants, facts diffs, MCP answers and P15 grading only from paths not proven infeasible. No SAT-level guarantee is implied. The lower-bound invariant applies to the remaining nonempty delay set, only for fully known single-domain paths as qualified above.
++**Feasibility filtering (Decision 5 [v2 indexed detail]).** Retain every structural path in the IR, including its feasible flag. Store structural_delays and delays separately per pair, and record excluded_paths as depth plus contradiction terms. Derive kind, alignment, min/max, labels, P11 LATENCY constants, facts diffs, MCP answers and P15 grading only from paths not proven infeasible. No SAT-level guarantee is implied. The lower-bound invariant applies to the remaining nonempty delay set, only for fully known single-domain paths as qualified above.
+ 
+ Make exclusions visible in path tables and tool responses, including when structural_delays differs from delays: e.g. "1 path excluded (infeasible: sel@0=1 ∧ sel@0=0)". Also report an exclusion when another retained path has the same depth, so the sets happen to be equal. If no path remains, use none_feasible and the message above; do not calculate a minimum or make a timing claim. Omit such edges by default; a structural-view toggle shows them dashed and labeled "infeasible". This is distinct from a pair with no structural path at all.
+ 
+ After the first register with a non-constant enable, offsets are not fixed: render subsequent terms with `?` and set condition_timing=unresolved. For recurrence, terms before entry keep fixed offsets; terms on or after the SCC use `?`. Use partial when recurrent path conditions mix fixed and unknown offsets, unresolved when all their offsets are unknown, and fixed when all reported terms have fixed offsets. FSM-gated paths refer to their FSM timing formula instead of invented offsets. The partial/unresolved distinction for mixed enable-controlled paths remains to be reconciled with Decision 4's explicit unresolved rule.
+ 
+-**Structural DP and budgeted refinement (Decision 9).** Compute structural delay sets without enumerating paths. In topological order, S(v) = union over predecessors p of (S(p) + w(v)), where w(v)=1 for a register and 0 otherwise. For ordinary acyclic register-weighted graphs, sets are bounded by maximum register depth and the set propagation costs O(E × maxdepth) per input. Use SCC entry/exit metadata for condensed recurrent regions; never substitute a finite set for recurrence. Propagate structural enables, domain membership, blackboxes, recurrence and gated flags by union/OR. Preserve shared path structure for ordered domain segments; a union of domains alone is not an ordered path. Structural flags and the structural headline are complete before condition pruning, but the refined kind can change.
+-
+-Budget only condition exploration and infeasibility refinement; do not enumerate paths to obtain structural delay sets. Internally store per-node offset condition sets as a DAG of shared term sets (hash-consed). The per-path records in the conceptual IR are inspection views of that shared representation, not a requirement to materialize every path. Check literal contradictions incrementally as prefixes extend; prune infeasible prefixes early while retaining exclusion provenance. Explore remaining alternatives under the limits below.
++**Structural DP (Decision 9 [v1]).** Compute structural delay sets without enumerating paths. In topological order, S(v) = union over predecessors p of (S(p) + w(v)), where w(v)=1 for a register and 0 otherwise. For ordinary acyclic register-weighted graphs, sets are bounded by maximum register depth and the set propagation costs O(E × maxdepth) per input. Use SCC entry/exit metadata for condensed recurrent regions; never substitute a finite set for recurrence. Propagate structural enables, domain membership, blackboxes, recurrence and gated flags by union/OR. Preserve shared path structure for ordered domain segments; a union of domains alone is not an ordered path. Structural flags and the structural headline are complete before condition pruning, but the refined kind can change.
++
++v1 uses this DP, unindexed gates, module-local constant pruning and a simple per-module timeout. A timeout reports page-level failure and preserves any prior result under Decision 10.
++
++**Budgeted refinement (Decision 9 [v2]).** Budget only condition exploration and infeasibility refinement; do not enumerate paths to obtain structural delay sets. Internally store per-node offset condition sets as a DAG of shared term sets (hash-consed). The per-path records in the conceptual IR are inspection views of that shared representation, not a requirement to materialize every path. Check literal contradictions incrementally as prefixes extend; prune infeasible prefixes early while retaining exclusion provenance. Explore remaining alternatives under the limits below.
+ 
+ If refinement exhausts its budget, set analysis_incomplete={reason, paths_checked, paths_total, budget}; paths_total may be an exact count or a lower bound such as ≥N. Keep unchecked paths as potentially feasible. delays contains the depths still supported after removing paths proven infeasible so far, and delays_provisional=true. Do not subtract an excluded path's depth if any surviving or unchecked path still supports that depth. Keep recurrent delays=null. Mark kind and output alignment provisional; never claim exact, label refined delays or conditions complete, or emit a LATENCY constant. A candidate kind may be retained internally with kind_provisional=true, but must not appear as an unqualified exact claim. List conditions found so far with "conditions incomplete". Show an incomplete badge and reason on affected pairs and edges, in compact output and tool responses, and in facts diffs.
+ 
+@@ -713,27 +729,29 @@
+ 
+ **Recurrence representation (Decision 6).** For `acc <= acc + u`, acc[t] = acc[t-1] + u[t-1]; with zero-reset initial state, its history is the sum of prior inputs since reset (subject to RTL width arithmetic), with potential structural delays {1,2,3,...}. Entry/exit depths and repeatable cycle lengths describe this history; never enumerate it. In a general SCC, actual entry/exit walks constrain which cycle combinations are possible, so loop lengths alone are not a complete path-language description.
+ 
+-For any pair with a retained recurrent path, set delays=null and history=unbounded. first_influence is the minimum structural depth over all paths not proven infeasible, including shortest feasible SCC traversals and any acyclic alternatives. Store acyclic_delays separately as the complete finite set for paths avoiding recurrent SCCs; it may be empty. Optional loop_lengths and their completeness flag are informational only. The same non-enumeration rule applies to structural_delays when structural recurrence is present, even if filtering removes that recurrence from the derived view. Preserve the structural graph and path-family provenance rather than infinitely many individual walk records.
+-
+-Never present a bounded unrolling as a recurrent delay set in diagrams, tables, compact output, MCP or facts diffs. Diagram labels use `⟲ ≥1`; tables say `first influence 1 clk, unbounded history, loop 1 clk` and include acyclic_delays when nonempty. Apply Decision 7: across domains or blackboxes, report local segments only, with no combined clock claim.
++For any pair with a retained recurrent path, set delays=null and history=unbounded. first_influence is the minimum structural depth over all paths not proven infeasible, including shortest feasible SCC traversals and any acyclic alternatives. Store acyclic_delays separately as the complete finite set for paths avoiding recurrent SCCs; it may be empty. Optional v2 loop_lengths and their completeness flag are informational only. The same non-enumeration rule applies to structural_delays when structural recurrence is present, even if filtering removes that recurrence from the derived view. Preserve the structural graph and path-family provenance rather than infinitely many individual walk records.
++
++Never present a bounded unrolling as a recurrent delay set in diagrams, tables, compact output, MCP or facts diffs. Diagram labels use `⟲ ≥1`; tables say `first influence 1 clk, unbounded history` (v2 may append `loop 1 clk`) and include acyclic_delays when nonempty. Apply Decision 7: across domains or blackboxes, report local segments only, with no combined clock claim.
+ 
+ Alignment is a separate per-output fact: any unmodeled route makes alignment=not_applicable with reason=unmodeled_routes; otherwise any recurrent input makes it not_applicable with reason=recurrent. Otherwise aligned if every retained input reaching y has the same single delay; otherwise misaligned, with per-input delays. Misaligned outputs get a visible marker on the block diagram. P11 never emits LATENCY for an output with recurrent or unmodeled contributing routes.
+ 
+ For `two_stage.sv`: `b[t] = (x[t-2] + y[t-2]) * z[t-1]`; x→b {2}, y→b {2}, z→b {1}, all exact. Output b is misaligned: no single input sample produces it.
+ 
+-Diagrams and path tables display delay kinds. Ungated exact labels show `1 clk`. Path tables show full stage-indexed conditions, e.g. `2 clk | select@0=1, select@1=0`; diagram edges show the full form where space allows, otherwise `2 clk | gated`, with full conditions in the path table and tooltip text. Otherwise use `{1,2}`, `≥2 (en: valid_i)`, `⟲ ≥1`, or `fsm`. Unknown paths show the reason. Use register depth in IR and algorithms; reserve clock claims for exact, except explicitly qualified lower bounds and P13 timing formulas above.
++Diagrams and path tables display delay kinds. Ungated exact labels show `1 clk`. In v1, show unindexed "gated by" names and "condition timing not analyzed". In v2, path tables show full stage-indexed conditions, e.g. `2 clk | select@0=1, select@1=0`; diagram edges show the full form where space allows, otherwise `2 clk | gated`, with full conditions in the path table and tooltip text. Otherwise use `{1,2}`, `≥2 (en: valid_i)`, `⟲ ≥1`, or `fsm`. Unknown paths show the reason. Use register depth in IR and algorithms; reserve clock claims for exact, except explicitly qualified lower bounds and P13 timing formulas above.
+ 
+ ### 8.4 Hierarchical summaries
+ 
+-**Shared analysis and instance binding (Decision 13).** ModuleAnalysis is cached by ($paramod identity, revision), analyzed once for identical parameterizations. It owns internal connectivity/register analysis, structural delay sets, SCCs, loop lengths, shared condition structure with offsets, FSM structure and local register-map decode. Register clocks are symbolic (clock port or internal source, plus active edge); internal dividers and PLL/MMCM sources are identified within the module. Resets are symbolic as well: identify reset ports and apply their data-path exclusion before binding. Split symbolic segments at symbolic domain changes, preserving boundaries without deciding whether different clock ports ultimately bind to equivalent edges.
+-
+-InstanceContext is cached by (instance_path, revision, scope_mode, boundary_root, assumptions_hash) and references the shared analysis. Bind clock ports to traced parent sources/edges, bind reset ports to parent nets, and apply clock_groups. Merge symbolic segments whose bindings resolve to the same source/edge or declared group. Then compute final headline kinds, clock claims, alignment, CDC entries, LATENCY eligibility, scope labels, freshness and per-fact status. Keep these conclusions out of the shared cache. Rebinding context does not rerun shared module analysis; preserve the shared analysis and binding provenance in each result.
+-
+-**Condition and enable binding (Decision 14).** In full-design instance context, after clock binding, map every child input used by a condition or register enable to its parent net identity, not merely a display name. Relabel terms while preserving their offsets. Aliased ports become the same literal: sel_a@0=1 and sel_b@0=0, both bound to select, contradict after relabeling. Rerun the literal check on the bound shared condition DAG. Different offsets never contradict; registered copies remain distinct nets. Do not infer equivalence through arbitrary logic or SAT.
++**Shared analysis and instance binding (Decision 13).** ModuleAnalysis is cached by ($paramod identity, revision), analyzed once for identical parameterizations. It owns internal connectivity/register analysis, structural delay sets, SCCs, unindexed gate names and FSM structure. v2 adds loop lengths, indexed shared condition structure and local register-map decode. Register clocks are symbolic (clock port or internal source, plus active edge); internal dividers and PLL/MMCM sources are identified within the module. Resets are symbolic as well: identify reset ports and apply their data-path exclusion before binding. Split symbolic segments at symbolic domain changes, preserving boundaries without deciding whether different clock ports ultimately bind to equivalent edges.
++
++In v1, bind per-instance clock ports to traced parent sources and active edges and merge segments with the same resolved source and edge. Derive local kinds and timing claims from those segments. Reuse the shared module analysis and show "parent context not applied".
++
++[v2] InstanceContext is cached by (instance_path, revision, scope_mode, boundary_root, assumptions_hash) and references the shared analysis. Bind clock ports to traced parent sources/edges, bind reset ports to parent nets, and apply clock_groups. Merge symbolic segments whose bindings resolve to the same source/edge or declared group. Then compute final headline kinds, clock claims, alignment, CDC entries, LATENCY eligibility, scope labels, freshness and per-fact status. Keep these conclusions out of the shared cache. Rebinding context does not rerun shared module analysis; preserve the shared analysis and binding provenance in each result.
++
++**Condition and enable binding (Decision 14 [v2]).** In full-design instance context, after clock binding, map every child input used by a condition or register enable to its parent net identity, not merely a display name. Relabel terms while preserving their offsets. Aliased ports become the same literal: sel_a@0=1 and sel_b@0=0, both bound to select, contradict after relabeling. Rerun the literal check on the bound shared condition DAG. Different offsets never contradict; registered copies remain distinct nets. Do not infer equivalence through arbitrary logic or SAT.
+ 
+ For unmodeled-route external terms, apply Decision 19 after relabeling: constant contradictions work at unknown offsets, while alias contradictions require known equal offsets. Record binding evidence and recompute the instance result after proven exclusions. Parent-driven refinement is v2; module-local constant pruning is the v1 subset. Phase scheduling must retain this distinction instead of implicitly requiring parent pruning in v1.
+ 
+-Substitute parent constants only through direct connections or plain wires/buffers. Drop a condition term satisfied by that constant; mark a path infeasible if a term is violated. Do not perform deeper constant propagation through logic in v1. A register enable bound to active constant 1 makes that register free-running for the instance; constant 0 makes paths through it infeasible. Preserve register enable polarity when normalizing the active-enable predicate so these rules refer to enabled/disabled values, not an unchecked physical pin level.
++Substitute parent constants only through direct connections or plain wires/buffers. Drop a condition term satisfied by that constant; mark a path infeasible if a term is violated. Restrict this binding step to direct connections and plain wires/buffers. A register enable bound to active constant 1 makes that register free-running for the instance; constant 0 makes paths through it infeasible. Preserve register enable polarity when normalizing the active-enable predicate so these rules refer to enabled/disabled values, not an unchecked physical pin level.
+ 
+ Repeat relabeling at each parent-instance boundary until terms reach the highest-level net identity fully known. Display parent net names while retaining canonical identities and binding provenance. Recompute per-instance retained delays, kind, alignment, LATENCY eligibility, conditions and fact status, respecting exclusion rules and keeping depths supported by other retained/unchecked paths. Shared analysis remains untouched. Binding is relabeling plus incremental literal checks over shared prefixes; apply Decision 9 budgets and mark affected facts provisional if refinement is incomplete.
+ 
+@@ -741,9 +759,9 @@
+ 
+ At a working_top boundary, keep ordinary inputs independent and unconstrained: do not import parent aliases, constants or enable tie-offs. Clock binding remains as specified in Decision 12. Both pages and tools state "scope: <instance path>, boundary unconstrained; feasibility, enables and kinds may differ in full-design context". Bind actual child connections inside that subtree normally; the unconstrained boundary is the selected root, not every nested module boundary.
+ 
+-For each module bottom-up, store RegisterDepth per structurally connected input/output pair: structural_delays, delays, excluded_paths, kind, enables, domains, blackboxes, fsm_gated, recurrent, segments, assumptions, per-path conditions and gated, plus an unknown reason or FSM timing formula where applicable. Pass first_influence, history, acyclic_delays and optional loop metadata through hierarchy as well; recurrent summaries never become finite delay sets during composition. Store alignment per output. An unconnected pair has no path, not a zero-depth path. Preserve structural paths and exclusion provenance for inspection, but pass only paths not proven infeasible into the parent's derived analysis.
+-
+-Replace each child instance by input→output summary edges. During composition, shift child condition offsets by the parent path's register depth before the child entry point, then rerun the literal check on the combined path. Preserve unknown offsets and use unresolved timing after variable-timing regions. A child path not proven infeasible can become infeasible in the parent; never re-include a path proven infeasible at a lower level. Recompute delays and derived facts from the surviving combined paths. Propagate kinds, enables, domains and conditions, then run 8.1–8.3. Blackboxes yield unknown with a reason, never an invented clock count. Runtime depends on graph size, path alternatives and delay-set cardinality as well as unique modules.
++For each module bottom-up, store RegisterDepth per structurally connected input/output pair: structural_delays, delays, excluded_paths, kind, enables, domains, blackboxes, fsm_gated, recurrent, segments, assumptions, per-path conditions and gated, plus an unknown reason or FSM timing formula where applicable. In v1 use unindexed gates and local-constant exclusion evidence; excluded_paths, indexed per-path conditions and group assumptions are v2. Pass first_influence, history, acyclic_delays and optional loop metadata through hierarchy as well; recurrent summaries never become finite delay sets during composition. Store alignment per output. An unconnected pair has no path, not a zero-depth path. Preserve structural paths and exclusion provenance for inspection, but pass only paths not proven infeasible into the parent's derived analysis.
++
++Replace each child instance by input→output summary edges. In v1, compose modeled structural summaries with symbolic clock-port binding and unindexed gates. Keep split children cut in the parent, with Decision 22 provenance. In v2, shift child condition offsets by the parent path's register depth before the child entry point, then rerun the literal check on the combined path. Preserve unknown offsets and use unresolved timing after variable-timing regions. A child path not proven infeasible can become infeasible in the parent; never re-include a path proven infeasible at a lower level. Recompute delays and derived facts from the surviving combined paths. Propagate kinds, enables, domains and conditions, then run 8.1–8.3. Blackboxes yield unknown with a reason, never an invented clock count. Runtime depends on graph size, path alternatives and delay-set cardinality as well as unique modules.
+ 
+ ### 8.5 Register-map matching
+ 
+@@ -762,15 +780,15 @@
+ 
+ ### 8.7 Clock domains
+ 
+-A port is a clock port when it traces to register clock pins, not because of its name. Warn if a port is used both as clock and data. Shared analysis detects symbolic clock and reset ports and internal clock sources. Instance binding resolves parent clock/reset connections, then merges equivalent symbolic segments before computing final timing and CDC results. Keep internal source identity scoped to its instance when binding; identically named internal generators in different instances are not automatically the same physical source.
+-
+-A timing domain is (clock source, active edge), represented by `{source, edge, group}`. Trace clocks backward through plain wires and recognized buffers (including BUFG and BUFGCE with constant enable), preserving the edge. Each clock-path inverter flips the edge. Thus a negedge register on clk and a posedge register on ~clk share an active edge; posedge and negedge registers on the same source do not.
+-
+-PLL/MMCM outputs, clocks gated by logic with a non-constant enable, and blackbox outputs start new sources unless clock_groups declares equivalence. Gated clocks also raise a warning. Retain original clock-net and edge provenance in addition to the resolved source and edge. The treatment of a constant-disabled clock is an open case: tracing alone must not imply that capture edges exist.
+-
+-Split paths whenever the resolved timing domain changes, using common declared group membership as equivalence where present. Compute local delays or recurrent first_influence, enables and recurrence per segment. Never sum different-domain segments into a clock claim. Keep blackboxes explicit and do not infer their internal register counts. Opposite-edge, phase-shifted and ratio-clock paths stay segmented unless their actual active capture edges are declared equivalent; phase-aware timing is outside v1.
+-
+-Every timing-domain crossing creates a CDC entry in P10, including opposite edges of one source. Annotate the existing two-consecutive-destination-flop pattern when present; flag crossings without that pattern. The cdc_acc fixture's acc→y is a single-flop crossing and must be flagged. Claims depending on clock_groups carry `assumed (clock_groups: <name>)`, including labels, tables, tool responses and TB comments. Validate net existence and edge syntax (`pos` or `neg`) before applying a group.
++A port is a clock port when it traces to register clock pins, not because of its name. Warn if a port is used both as clock and data. Shared analysis detects symbolic clock and reset ports and internal clock sources. v1 instance binding resolves parent clock connections. v2 adds reset-port binding. Merge resolved clock segments before deriving timing and CDC results. Keep internal source identity scoped to its instance when binding; identically named internal generators in different instances are not automatically the same physical source.
++
++A timing domain in v1 is (clock source, active edge). The v2 serialization may add group, as in `{source, edge, group}`. Trace clocks backward through plain wires and recognized buffers (including BUFG and BUFGCE with constant enable), preserving the edge. Each clock-path inverter flips the edge. Thus a negedge register on clk and a posedge register on ~clk share an active edge; posedge and negedge registers on the same source do not.
++
++PLL/MMCM outputs, clocks gated by logic with a non-constant enable, and blackbox outputs start new sources unless a v2 clock_groups declaration supplies equivalence. Gated clocks also raise a warning. Retain original clock-net and edge provenance in addition to the resolved source and edge. The treatment of a constant-disabled clock is an open case: tracing alone must not imply that capture edges exist.
++
++Split paths whenever the resolved timing domain changes, using resolved source/edge equality in v1. v2 also permits declared group equivalence. Compute local delays or recurrent first_influence, enables and recurrence per segment. Never sum different-domain segments into a clock claim. Keep blackboxes explicit and do not infer their internal register counts. Opposite-edge, phase-shifted and ratio-clock paths stay segmented unless their actual active capture edges are declared equivalent; phase-aware timing is outside v1.
++
++[v2 / P10] Every timing-domain crossing creates a CDC entry, including opposite edges of one source. Annotate the existing two-consecutive-destination-flop pattern when present; flag crossings without that pattern. The cdc_acc fixture's acc→y is a single-flop crossing and must be flagged. Claims depending on clock_groups carry `assumed (clock_groups: <name>)`, including labels, tables, tool responses and TB comments. Validate net existence and edge syntax (`pos` or `neg`) before applying a group.
+ 
+ ### 8.8 Memories and supported read-port timing (Decision 17 [v1])
+ 
+@@ -780,13 +798,13 @@
+ 
+ Load $mem_v2 or the separate $memrd_v2/$memwr_v2/$meminit_v2 representation without requiring collection passes. Preserve port clock, edge, enable, async, reset/init behavior, transparency and collision parameters as source-linked facts. Do not derive write-to-read timing from those parameters in v1. Report differing read/write clocks as a memory clock-domain note, not a CDC timing claim across the stored data.
+ 
+-Any requested write-side→downstream-read relation returns kind=unavailable and fact status=unavailable with reason "memory write-to-read requires address, enable and collision modeling"; no clock count, finite delay set, inferred recurrence or LATENCY claim for that relation. Read-port facts remain independently queryable and can be complete. Do not replace unavailable with none_feasible or unknown.
+-
+-Render a memory block as depth × width, with labeled read/write pins and read timing on read edges: "0 clk" for async, "1 clk" for sync, "≥1 en" for enabled sync reads. Draw no write→read edge; display "write→read: not modeled". Include read/write port tables and transparency/collision parameters for manual interpretation. Apply existing freshness, completeness, binding and scope rules to memory facts.
++Any requested write-side→downstream-read relation returns kind=unavailable (and in v2, fact status=unavailable) with reason "memory write-to-read requires address, enable and collision modeling"; no clock count, finite delay set, inferred recurrence or LATENCY claim for that relation. Read-port facts remain independently queryable and can be complete. Do not replace unavailable with none_feasible or unknown.
++
++Render a memory block as depth × width, with labeled read/write pins and read timing on read edges: "0 clk" for async, "1 clk" for sync, "≥1 en" for enabled sync reads. Draw no write→read edge; display "write→read: not modeled". Include read/write port tables and transparency/collision parameters for manual interpretation. Apply page freshness, clock binding and local constants in v1. v2 also applies per-fact completeness and full binding/scope rules.
+ 
+ ## 9. Output specification
+ 
+-Three outputs from the same IR: a human page, a compact agent format, and MCP tools.
++v1 uses the shared IR for module pages and visual queries. v2 adds compact agent output and MCP tools.
+ 
+ ### 9.1 Module page (`docs/rtlviz/<module>.md`)
+ 
+@@ -814,7 +832,7 @@
+ <!-- GEN:BEGIN blocks -->  ## Blocks       per block: ops, widths, shifts, sub-diagram, src
+ <!-- GEN:BEGIN regs -->    ## Registers    q | clk | reset kind/value | enable | src
+ <!-- GEN:BEGIN paths -->   ## Paths        in -> out | delays | kind | conditions | gated | enables | domain | alignment
+-<!-- GEN:BEGIN regmap -->  ## Register map addr | name | access | bits | reset | src
++<!-- GEN:BEGIN regmap -->  ## Register map [v2] addr | name | access | bits | reset | src
+ <!-- GEN:BEGIN config -->  ## Config-dependent  blocks present only for some params
+ <!-- GEN:BEGIN warn -->    ## Warnings     severity | message | src
+ ```
+@@ -823,7 +841,7 @@
+ 
+ Mermaid conventions: `flowchart LR`; blocks as `subgraph`; registers as `[[name]]`; memories as `[(name depth×width)]`; blackboxes dashed; recurrences labeled `⟲`; edge labels `name [w] s|u`; inferred labels end with `*`.
+ 
+-### 9.2 Compact agent format (`--format compact`)
++### 9.2 Compact agent format [v2] (`--format compact`)
+ 
+ Plain text, no Mermaid, one fact per line, for LLM context:
+ 
+@@ -840,7 +858,7 @@
+ WARN truncation kp_mult[38:12] no rounding  @L210
+ ```
+ 
+-### 9.3 MCP tools (stdio server)
++### 9.3 MCP tools (stdio server) [v2]
+ 
+ | Tool | Arguments | Returns |
+ | --- | --- | --- |
+@@ -850,7 +868,7 @@
+ | `rtl_regmap` | `module?` | Register map (local or composed) |
+ | `rtl_summary` | `module` | Blocks, port-to-port summary, warnings |
+ 
+-Every tool and compact response carries stale, based_on_revision, current_revision when different, and changed_files (including error responses where available). Tools accept require_fresh=true with a default 30-second wait; on timeout or failure return an explicit stale-result error, never a successful stale payload. Tools also accept require_complete independently; both requirements share one timeout (default 30 seconds). CLI exposes --require-fresh, --require-complete and --timeout (with --fresh-timeout as an alias). See section 9.5 for per-fact errors. Each tool response header states that all timing assumes reset is deasserted; gated paths include their conditions. Each result is compact text capped at about 2,000 tokens, with a note when truncated.
++Every tool and compact response carries stale, based_on_revision, current_revision when different, and changed_files (including error responses where available). Tools accept require_fresh=true with a default 30-second wait; on timeout or failure return an explicit stale-result error, never a successful stale payload. Tools also accept require_complete independently; both requirements share one timeout (default 30 seconds). The CLI exposes --require-fresh and --timeout in v1 and adds --require-complete in v2 (with --fresh-timeout as an alias). See section 9.5 for per-fact errors. Each tool response header states that all timing assumes reset is deasserted; gated paths include their conditions. Each result is compact text capped at about 2,000 tokens, with a note when truncated.
+ 
+ Added by phases 11–14: `rtl_instance` (module → ready-to-paste instantiation), `rtl_tb_skeleton` (module, style → skeleton files), `rtl_lint` (files → located errors with context), `rtl_fsm` (module → states, transitions, timing), `rtl_facts_diff` (module → changed facts since last commit).
+ 
+@@ -864,17 +882,19 @@
+ 
+ Source links on stale pages retain the old result's line numbers. If a linked file changed, place "line refs from <rev>; file changed" next to the link; do not imply the current file's line identifies the old construct. Clear old Problems-panel diagnostics for files changed since the stale revision; retain diagnostics for unchanged files tagged "(stale)". Display the new elaboration error separately with its current file:line.
+ 
+-MCP/compact stale response metadata: stale=true, based_on_revision, current_revision, changed_files. Tools accept require_fresh=true, waiting up to the configured timeout (default 30 seconds) for current analysis. If fresh data is unavailable, return an error saying the result is stale, with revision/error context; never silently return stale facts as a successful fresh response. Without require_fresh, retain stale facts with explicit metadata. P11 generation refuses stale results unless --allow-stale is given and the generated header discloses staleness. P14 compares only facts complete in both snapshots and fresh for their own revisions; analysis-only refinement is reported separately.
+-
+-### Revision and stale-state acceptance checks
++CLI and, in v2, MCP/compact stale response metadata: stale=true, based_on_revision, current_revision, changed_files. Tools accept require_fresh=true, waiting up to the configured timeout (default 30 seconds) for current analysis. If fresh data is unavailable, return an error saying the result is stale, with revision/error context; never silently return stale facts as a successful fresh response. Without require_fresh, retain stale facts with explicit metadata. P11 generation refuses stale results unless --allow-stale is given and the generated header discloses staleness. P14 compares only facts complete in both snapshots and fresh for their own revisions; analysis-only refinement is reported separately.
++
++### Revision and stale-state acceptance checks (D10 [v1] unless marked)
+ 
+ - Generate a successful page, then introduce a syntax error: retain the previous page with the failure banner, attempted revision and located error. Ordinary tools return old facts marked stale; require_fresh returns an error. First-use syntax failure shows only the error.
+ - Edit a child module: that child's page and ancestor pages become stale; a sibling whose own inputs did not change remains fresh. index.md reflects this per-module state.
+ - Change an include, stub, semantic configuration or frontend/analyzer version: verify revision invalidation of affected modules. Renderer-only, budget and presentation changes do not mark facts stale. A source edit during a background job must prevent stale publication over newer results.
+ - On stale pages, changed-file links carry the old-line warning; old diagnostics for changed files are cleared and unchanged-file diagnostics carry the stale tag.
+-- P11 refuses stale input by default; --allow-stale writes the warning and both revisions. P14 excludes facts stale for their snapshot revision and reports skipped comparisons. require_fresh waits no longer than its configured timeout and never returns stale data as success.
+-
+-### 9.5 Per-fact completeness and request requirements (Decision 11)
++- [v2] P11 refuses stale input by default; --allow-stale writes the warning and both revisions. P14 excludes facts stale for their snapshot revision and reports skipped comparisons. require_fresh waits no longer than its configured timeout and never returns stale data as success.
++
++### 9.5 Per-fact completeness and request requirements (Decision 11 [v2])
++
++v1 uses page-level fresh/stale/failed status (section 9.4), with an initial analysis-in-progress view. Timing limitations remain visible as reasons. require_fresh remains available; require_complete is unavailable in v1.
+ 
+ Every fact group and each input/output pair carries status and reason, plus its revision provenance. Status is complete (fully computed within the stated method), provisional (refinement stopped by a budget), or unavailable (not computed, with a reason such as elaboration_failed, out_of_scope, blackbox or not_yet_analyzed). Complete never means SAT-proven; feasibility remains the literal check. For retained older facts, completeness describes computation at based_on_revision, while stale independently describes its mismatch with current_revision. A failed current elaboration can leave current facts unavailable while older complete facts remain visible as stale.
+ 
+@@ -890,13 +910,15 @@
+ 
+ Display distinct stale and provisional badges; a page may have both. Retain the Decision 9 incomplete explanation and reason under the provisional badge. Unavailable facts display their reason rather than an empty value that could be mistaken for a computed result.
+ 
+-### 9.6 Display depth and working scope
+-
+-Direct module pages show shared structural facts. Timing claims requiring instance binding read "depends on clock binding"; show a per-instance table when bound results differ. Instance views reached from a parent's diagram or by instance path show that instance's bound facts. CLI timing queries accept --instance-path; MCP timing queries accept instance_path. A module-level timing query returns separate per-instance results when they differ, never a merged timing answer. Preserve shared-fact versus bound-fact provenance and scope labels in all views.
++### 9.6 Display depth and working scope (D12)
++
++Direct module pages show shared structural facts. Timing claims requiring instance binding read "depends on clock binding"; show a per-instance table when bound results differ. Instance views reached from a parent's diagram or by instance path show that instance's bound facts. CLI timing queries accept --instance-path; v2 MCP timing queries accept instance_path. A module-level timing query returns separate per-instance results when they differ, never a merged timing answer. Preserve shared-fact versus bound-fact provenance and scope labels in all views.
+ 
+ display_depth defaults to 1 and controls only how many hierarchy levels expand inline in a page's block diagram. It never limits elaboration or analysis depth. Deeper modules remain analyzed and available through navigation/queries.
+ 
+-working_top selects a concrete hierarchical instance path, e.g. top.dsp.filter_a. Resolve it against the last successful full-design elaboration to obtain resolved parameters, defines and $paramod identity. Analyze that subtree and all descendants, never silently elaborating module defaults. A bare module name is accepted only when exactly one instance exists in that elaborated design; otherwise return an error listing matching instance paths and their parameters. Without any successful full elaboration, a bare module name requires explicit parameters in config or CLI; without them, error. A hierarchical path cannot be resolved without the hierarchy. Explicit parameters alone do not establish a parent clock context; do not fabricate one.
++In v1, working_top selects a standalone module with defaults or explicit overrides. Label the result accordingly and disclose any overrides. Instance views of an elaborated full design can show clock binding and say "parent context not applied". Requests for inherited instance scopes report unavailable in v1.
++
++**Inherited working_top [v2].** working_top selects a concrete hierarchical instance path, e.g. top.dsp.filter_a. Resolve it against the last successful full-design elaboration to obtain resolved parameters, defines and $paramod identity. Analyze that subtree and all descendants, never silently elaborating module defaults. A bare module name is accepted only when exactly one instance exists in that elaborated design; otherwise return an error listing matching instance paths and their parameters. Without any successful full elaboration, a bare module name requires explicit parameters in config or CLI; without them, error. A hierarchical path cannot be resolved without the hierarchy. Explicit parameters alone do not establish a parent clock context; do not fabricate one.
+ 
+ Zero-config single-file mode and `rtlviz gen <file> --module M` are separate standalone modes, elaborating M with defaults. Label every page and fact `standalone (defaults)`, never as an instance. Standalone mode does not silently inherit parameters from an unrelated cached instance.
+ 
+@@ -906,13 +928,14 @@
+ 
+ Facts outside the active scope are unavailable with reason=out_of_scope. Run the full top in the background or on demand, keeping scope/revision provenance distinct. There is no analysis-depth cutoff that skips deeper modules.
+ 
+-Additional acceptance checks:
++Additional acceptance checks [v2]:
+ 
+ - On reconverge20, a ports request with require_complete succeeds as soon as elaboration-derived port facts are ready, without waiting for path refinement.
+ - A path request with require_complete and a tiny exploration/wait budget returns incomplete_facts listing affected facts and reasons. Combined requirements report stale and incomplete failures separately under one timeout.
+ - Completing refinement without RTL changes produces "analysis refined" in P14, not an RTL change. Status-only changes do not produce value-change entries.
+ - P11 succeeds with fresh complete ports/parameters while path refinement is provisional; it omits LATENCY with an explanatory comment.
+-- display_depth changes diagram expansion without changing analysis facts. working_top pages label scope; outside facts report unavailable/out_of_scope; descendants are analyzed without a depth cutoff.
++- [v2] working_top pages label scope; outside facts report unavailable/out_of_scope.
++- [v1] display_depth changes diagram expansion without changing facts or limiting analysis depth. Standalone selection uses defaults or explicit overrides and discloses which.
+ 
+ ### 9.7 Scope-aware result identity (Decision 15 [v2])
+ 
+@@ -959,23 +982,23 @@
+ | Category | Keys / inputs | Effect |
+ | --- | --- | --- |
+ | 1: Semantic revision | RTL and include contents, stub contents; YAML top, files, include_dirs, defines, params, stubs, blackbox_primitives, frontend, split_modules; Yosys/slang versions; rtlviz analyzer version | Change semantic revision; invalidate affected analysis |
+-| 2: Assumptions | clock_groups; explicit standalone params; future registered user-constraint keys | Change assumptions_hash; select/compute a distinct bound result |
+-| 3: Scope | working_top, scope_mode, boundary_root; requested full/subtree/standalone selection | Select/compute a distinct result; preserve other scopes |
+-| 4: Run settings | analysis_budgets.page_seconds, condition_paths_per_pair, background_seconds, deep_seconds; timeouts; background-refinement scheduling settings | Record provenance; resume or limit work without changing value identity |
++| 2: Assumptions | Explicit standalone params [v1]; clock_groups and future registered user constraints [v2] | Select the correct standalone parameterization in v1; change assumptions_hash and bound identity in v2 |
++| 3: Scope | Standalone working_top [v1]; inherited working_top, scope_mode, boundary_root and full/subtree/standalone selection [v2] | Select a standalone module in v1; select and preserve distinct scope results in v2 |
++| 4: Run settings | Simple timeout [v1]; analysis_budgets.page_seconds, condition_paths_per_pair, background_seconds, deep_seconds and background refinement scheduling [v2] | Record provenance and limit work without changing value identity; resume refinement in v2 |
+ | 5: Presentation | display_depth, maxDiagramNodes, output_dir, blocks (labels and grouping only), diagram style options; rtlviz renderer version | Re-render cached facts without elaboration or analysis |
+ 
+ Complete classification of additional keys/settings already used elsewhere in this plan (implementation choices for underspecified keys):
+ 
+ | Setting | Category | Interpretation |
+ | --- | --- | --- |
+-| port_qformats | 2: Assumptions | User-declared numeric interpretation, not an RTL-derived fact |
+-| clocks, including clocks.<port>.period_ns | 2: Assumptions | User-declared clock periods used by generated TBs; does not itself equate timing domains |
+-| regmap options | 1: Semantic revision | Matcher configuration changes extracted register-map facts; declare each supported nested option in the schema |
++| port_qformats [v2] | 2: Assumptions | User-declared numeric interpretation, not an RTL-derived fact |
++| clocks, including clocks.<port>.period_ns [v2] | 2: Assumptions | User-declared clock periods used by generated TBs; does not itself equate timing domains |
++| regmap options [v2] | 1: Semantic revision | Matcher configuration changes extracted register-map facts; declare each supported nested option in the schema |
+ | rtlviz.pythonPath, rtlviz.yosysPath | 4: Run settings | Tool locations select executables; detected analyzer/frontend versions enter category 1 independently |
+ | rtlviz.autoGenerateOnSave | 4: Run settings | Scheduling only |
+ | rtlviz.outputDir | 5: Presentation | Alias for output_dir |
+ | rtlviz.maxDiagramNodes | 5: Presentation | Alias for maxDiagramNodes |
+-| CLI timeout / fresh-timeout, deep / no-budget | 4: Run settings | Request waiting/exploration policy only |
++| CLI timeout / fresh-timeout [v1], deep / no-budget [v2] | 4: Run settings | Request waiting/exploration policy only |
+ | CLI top, files, defines and design parameter overrides | 1: Semantic revision | Normalize into semantic config before hashing |
+ | Explicit standalone parameter overrides | 2: Assumptions | Normalize separately as standalone_params; do not also hash the same override as category-1 params |
+ 
+@@ -983,17 +1006,18 @@
+ 
+ The schema must enumerate actual supported timeout, background, style and regmap keys before accepting them; the descriptive families above are not wildcards permitting arbitrary keys. New user constraints require an explicit category-2 schema entry. Unknown keys are errors in every category.
+ 
+-Split rtlviz versions into analyzer and renderer versions. Analyzer changes are semantic; renderer-only changes re-render cached IR. Keep shared analysis keyed by ($paramod, semantic revision) with its necessary elaboration inputs, and bound IR by semantic revision plus instance/scope/assumption identity from Decision 15. Render cache adds presentation_hash to the result identity. Refinement progress/status must also invalidate the displayed representation when it changes, without changing semantic identity. Full snapshots preserve run/presentation provenance without adding those settings to the analysis key.
+-
+-Presentation changes trigger immediate re-rendering from cached analysis, no Yosys invocation. blocks overrides affect labels/group membership in diagrams only; timing algorithms must never consume overridden presentation groups. Raising a budget resumes existing refinement; reducing a budget never discards completed facts. Changing working_top selects another identity without invalidating others. Category-2 changes select different assumptions, never overwrite the old result or appear as an RTL change in P14.
++Split rtlviz versions into analyzer and renderer versions. Analyzer changes are semantic; renderer-only changes re-render cached IR. Keep shared analysis keyed by ($paramod, semantic revision) with its necessary elaboration inputs, and retain per-instance clock binding in v1. In v2, key bound IR by semantic revision plus instance/scope/assumption identity from Decision 15. Render cache adds presentation_hash to the result identity. In v2, refinement progress/status must also invalidate the displayed representation when it changes, without changing semantic identity. Full snapshots preserve run/presentation provenance without adding those settings to the analysis key.
++
++Presentation changes trigger immediate re-rendering from cached analysis, no Yosys invocation. blocks overrides affect labels/group membership in diagrams only; timing algorithms must never consume overridden presentation groups. A v1 timeout change affects execution only. In v2, raising a budget resumes refinement and reducing a budget preserves completed facts. Changing an inherited working_top selects another identity. Category-2 changes select different assumptions without overwriting other v2 results or appearing as RTL changes in P14.
+ 
+ Acceptance checks:
+ 
+ - Change display_depth, maxDiagramNodes, blocks or renderer version: re-render from cached IR; Yosys and shared-analysis call counters do not increase; revision and stale flags are unchanged.
+-- Increase a condition/time budget: resume the existing refinement state and identity without re-elaboration. Decrease it after completion: retain complete facts.
++- [v2] Increase a condition/time budget: resume the existing refinement state and identity without re-elaboration. Decrease it after completion: retain complete facts.
+ - Change defines: affected module semantic revisions change and their previous results become stale; unaffected modules follow dependency-based invalidation.
+ - Reject unknown YAML/extension keys and invalid nested keys. Config snapshots retain all effective settings; budget/presentation hashes never enter semantic or assumptions identity.
+-- Change clock_groups: semantic revision stays unchanged, assumptions identity changes, and both contexts coexist. Change only output_dir: publish the cached result at the new location without reanalysis.
++- [v1] Change only output_dir to publish cached results at the new location without reanalysis. A known deferred key reports unavailable; an unknown key errors.
++- [v2] Change clock_groups: semantic revision stays unchanged, assumptions identity changes, and both contexts coexist.
+ 
+ ### 9.9 Frontend selection and explicit fallback (Decision 21 [v1])
+ 
+@@ -1081,18 +1105,18 @@
+ 
+ | Test design | Purpose | Introduced in |
+ | --- | --- | --- |
+-| Tiny synthetic modules (adder chain, 2-stage pipeline, accumulator, comb loop, CDC pair, AXI-Lite slave from the Vivado template) | Unit tests with exact expected IR, delay sets/kinds/alignment, SCC and regmap | Phases 2–10 |
++| Tiny synthetic modules (adder chain, 2-stage pipeline, accumulator, comb loop, CDC pair, AXI-Lite slave from the Vivado template) | Frontend, IR, delay sets/kinds/alignment and SCC [v1]; register map and CDC warning checks [v2] | P1 onward |
+ | User's standalone `.sv` file | Zero-config mode, SystemVerilog constructs | Phase 3 |
+-| `red_pitaya_pid_block.v` | Golden datapath: P/I branches, integrator recurrence, truncation points, local register map | Phase 2 onward |
+-| Stock PyRPL `fpga/rtl` | Hierarchy, blackboxes (PS, Xilinx primitives), arrays, crossbar, composed regmap | Phase 6 onward |
++| `red_pitaya_pid_block.v` | Golden datapath: P/I branches and integrator recurrence [v1]; truncation points and local register map [v2] | Phase 2 onward |
++| Stock PyRPL `fpga/rtl` | Phase 1 configured split/frontend acceptance [v1]; scale, arrays, crossbar and composed regmap [v2] | P1, P6, P8 |
+ 
+ Validation rules:
+ 
+ - **Edge traceability test:** every edge in every generated diagram maps to a net in the Yosys JSON. Run on all test designs in CI (`pytest`).
+-- **Golden facts:** `tests/golden/<design>.yaml` lists hand-verified facts (ports, registers, key paths with delay sets and kinds, output alignment, register addresses). Tests assert them.
++- **Golden facts:** `tests/golden/<design>.yaml` lists hand-verified facts (ports, registers, key paths with delay sets and kinds, output alignment, register addresses). Tests assert the implemented phase capabilities. v1 discovers root YAML fixtures only; v2 adds tests/golden/v2/.
+ - **Determinism test:** generate twice; files must be byte-identical.
+-- **Register map cross-check:** composed PyRPL map vs PyRPL Python driver definitions (Phase 8).
+-- **Hierarchy cross-check:** compare `index.md` hierarchy with the Vivado elaborated hierarchy once, manually, and record the result in `tests/golden/pyrpl_notes.md`.
++- **Register map cross-check [v2]:** composed PyRPL map vs PyRPL Python driver definitions (Phase 8).
++- **Hierarchy cross-check [v2 / P6]:** compare `index.md` hierarchy with the Vivado elaborated hierarchy once, manually, and record the result in `tests/golden/pyrpl_notes.md`.
+ - **Extension smoke test:** `@vscode/test-electron` test that runs the command on the PID file and checks the page exists.
+ 
+ ## 11. Working rules for the coding agent
+@@ -1101,11 +1125,11 @@
+ 2. **One phase at a time.** Do not start the next phase until the current acceptance checks pass. Commit at the end of each phase with message `phase N: <summary>`.
+ 3. **Report after each phase:** what was built, test results, the commands to try it, deviations from this plan and why. Keep it short.
+ 4. **Never invent connectivity.** Every edge, register and address must come from the Yosys netlist. Heuristic results (block names, groupings) are marked `inferred`.
+-5. **Do not change the frontend strategy** (Yosys + slang, no flatten/synth) without asking. If a construct fails to elaborate, report the exact error and the file/line.
++5. **Do not change the frontend strategy** (Decisions 21–22, with hierarchy preserved and prohibited passes excluded) without asking. If a construct fails to elaborate, report the exact error and the file/line.
+ 6. **Ask before** installing system-wide packages, changing the IR schema after Phase 2, or adding dependencies beyond section 3.
+ 7. **Code style:** Python type hints, dataclasses, `ruff` + `pytest`; TypeScript strict mode, ESLint. Small modules matching section 5.
+ 8. **CLI contract:** stdout carries only the JSON result (`{"status": "ok" | "error", ...}`); logs and tracebacks go to stderr. Exit code 0 on success.
+-9. **Performance budget:** cached query < 1 s; single-module regeneration < 5 s on the PID file; full PyRPL elaboration may be slower but must run in the background.
++9. **Performance budget:** cached query < 1 s; single-module regeneration < 5 s on the PID file; full PyRPL elaboration may be slower. Background full-design jobs and condition refinement are v2.
+ 10. **Keep outputs deterministic** (section 9.1) so `git diff` on generated pages reflects only RTL changes.
+ 11. **When unsure about RTL semantics**, write a tiny test module reproducing the case, check the Yosys output, then implement.
+ 
+@@ -1114,7 +1138,7 @@
+ | Risk / limitation | Mitigation |
+ | --- | --- |
+ | Yosys renames intermediate expressions (`$mul$pid.v:203$12`) | Label by operator + source line; declared wire names are preserved as netnames |
+-| SystemVerilog construct unsupported by yosys-slang | Report file/line; module becomes a blackbox with a warning, never a crash |
++| RTL construct unsupported by the selected frontend | Follow Decisions 21–22. Report located failures; use an explicit stub or configured split where available. |
+ | Vendor / encrypted IP, Vivado block designs | Blackbox using Vivado-generated `*_stub.v` listed in `rtlviz.yaml` |
+ | Wrong functional grouping | Deterministic cone algorithm, `inferred` marking, YAML overrides |
+ | Mermaid unreadable for big modules | Node limit, block-level top diagram, sub-diagrams, `×N` collapse, bus bundling |
+@@ -1128,7 +1152,6 @@
+ 
+ - [ ] Future satisfiability / guaranteed-delivery proofs via Yosys sat or SymbiYosys (out of scope for v1).
+ 
+-- [ ] Exact command for loading Xilinx primitive blackboxes together with `read_slang` (verify in Phase 1).
+ - [ ] Location of the standalone `.sv` test file.
+ - [ ] Output folder convention (default `docs/rtlviz/`) and whether generated pages are committed to git (default yes).
+ - [ ] Whether to move from one-shot CLI to a pygls language server after Phase 7 (hover info on signals).
+@@ -1140,13 +1163,14 @@
+ ### 13.1 User setup (before the agent starts)
+ 
+ ```bash
+-# once, on the Linux server
++# initial setup in Ubuntu WSL
+ tar xzf oss-cad-suite-linux-x64-*.tgz -C ~/tools
+ echo 'source ~/tools/oss-cad-suite/environment' >> ~/.bashrc && source ~/.bashrc
+ yosys -m slang -p "help read_slang"     # must print help
+ verilator --version && iverilog -V | head -1
+ 
+-# new repo
++# new primary checkout in the Linux home directory
++cd ~
+ mkdir rtlviz && cd rtlviz && git init
+ cp ~/Downloads/<this-doc>.md PLAN.md
+ mkdir -p examples/tiny examples/pid examples/single_sv
+@@ -1182,32 +1206,33 @@
+ Propose two options and wait for my choice.
+ ```
+ 
+-### 13.3 Example `rtlviz.yaml` (PyRPL)
+-
+-```yaml
+-top: red_pitaya_top            # confirm actual top name in Phase 1
+-files:
+-  - examples/pyrpl_src/pyrpl/fpga/rtl/*.v
+-  - examples/pyrpl_src/pyrpl/fpga/rtl/*.sv
+-include_dirs: [examples/pyrpl_src/pyrpl/fpga/rtl]
+-defines: {}
+-params: {}
+-stubs: [examples/pyrpl_stubs/*_stub.v]   # Vivado-generated, for the PS block design
++### 13.3 Example config (PyRPL)
++
++[v1] Use the complete source list in `examples/pyrpl.yaml`, derived from the upstream synthesis Tcl. This excerpt shows the approved frontend settings. The full config keeps the PLL RTL and the PS wrapper interface, with upstream RTL unmodified.
++
++```yaml
++top: red_pitaya_top
++frontend: verilog
++split_modules:
++  red_pitaya_pwm:
++    frontend: slang
+ blackbox_primitives: xilinx
++timeout: 120
++```
++
++Optional v1 presentation settings include `display_depth` (default 1), `blocks` and `output_dir`. A standalone `working_top` may select a module with defaults or explicit parameters.
++
++[v2] The following settings illustrate future features. Use the v1 config above for Phase 1 acceptance.
++
++```yaml
+ clocks: {clk_i: {period_ns: 8}}
+-display_depth: 1              # inline hierarchy expansion only; never an analysis cutoff
+-working_top: null             # optional concrete path, e.g. top.dsp.filter_a; inherits instance configuration
++working_top: top.dsp.filter_a  # inherited instance configuration
+ analysis_budgets:
+   page_seconds: 5
+   condition_paths_per_pair: 10000
+   background_seconds: 60
+   deep_seconds: 30
+-clock_groups: {}              # optional: {sys: ["clk_a:pos", "clk_b:pos"]}; claims labeled assumed (clock_groups: sys)
+-blocks:
+-  red_pitaya_pid_block:
+-    - {name: P path, prefix: "kp_"}
+-    - {name: I path, prefix: "ki_|int_"}
+-output_dir: docs/rtlviz
++clock_groups: {sys: ["clk_a:pos", "clk_b:pos"]}
+ ```
+ 
+ ### 13.4 Tiny test modules (`examples/tiny/`)
+@@ -1567,7 +1592,7 @@
+ 
+ ### 13.5 Golden facts (`tests/golden/`)
+ 
+-Hand-verified expectations the tests assert. Extend this set as phases add features.
++Hand-verified specifications. Root fixtures are v1; the v2/ subtree adds richer assertions. Activate checks in their owning phases and keep v2 fixtures out of v1 discovery.
+ 
+ ```yaml
+ # tests/golden/two_stage.yaml
+@@ -1583,9 +1608,9 @@
+   - {name: a, width: 17, clk: clk, reset: [sync, rst, 0]}
+   - {name: b, width: 33, clk: clk, reset: [sync, rst, 0]}
+ paths:
+-  - {from: x, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
+-  - {from: y, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
+-  - {from: z, to: b, delays: [1], kind: exact, enables: [], domains: [{source: clk, edge: pos, group: null}], conditions: [], gated: false}
++  - {from: x, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos}], conditions: [], gated: false}
++  - {from: y, to: b, delays: [2], kind: exact, enables: [], domains: [{source: clk, edge: pos}], conditions: [], gated: false}
++  - {from: z, to: b, delays: [1], kind: exact, enables: [], domains: [{source: clk, edge: pos}], conditions: [], gated: false}
+ outputs:
+   b:
+     alignment: misaligned
+@@ -1618,27 +1643,41 @@
+     delays: [1]
+     kind: exact
+     enables: []
+-    domains: [{source: clk, edge: pos, group: null}]
+-    conditions: [{path_delay: 1, terms: [{net: select, value: "1", offset: 0}], feasible: true, condition_timing: fixed}]
++    domains: [{source: clk, edge: pos}]
++    gates: [select]
++    condition_timing_label: "condition timing not analyzed"
+     gated: true
+   - from: v
+     to: q
+     delays: [1]
+     kind: exact
+     enables: []
+-    domains: [{source: clk, edge: pos, group: null}]
+-    conditions: [{path_delay: 1, terms: [{net: select, value: "0", offset: 0}], feasible: true, condition_timing: fixed}]
++    domains: [{source: clk, edge: pos}]
++    gates: [select]
++    condition_timing_label: "condition timing not analyzed"
+     gated: true
+   - from: select
+     to: q
+     delays: [1]
+     kind: exact
+     enables: []
+-    domains: [{source: clk, edge: pos, group: null}]
++    domains: [{source: clk, edge: pos}]
+     conditions: []
+     gated: false
+ outputs:
+   q: {alignment: aligned}
++```
++
++```yaml
++# tests/golden/v2/mux_reg_indexed.yaml
++module: mux_reg
++paths:
++  - from: u
++    to: q
++    conditions: [{path_delay: 1, terms: [{net: select, value: "1", offset: 0}], feasible: true, condition_timing: fixed}]
++  - from: v
++    to: q
++    conditions: [{path_delay: 1, terms: [{net: select, value: "0", offset: 0}], feasible: true, condition_timing: fixed}]
+ ```
+ 
+ ```yaml
+@@ -1735,13 +1774,16 @@
+     first_influence: 1
+     history: unbounded
+     acyclic_delays: []
+-    loop_lengths: [1]
+-    loop_lengths_complete: true
+-    excluded_paths: []
+     enables: []
+-    domains: [{source: clk, edge: pos, group: null}]
++    domains: [{source: clk, edge: pos}]
+ outputs:
+-  acc: {alignment: not_applicable, reason: recurrent, emit_latency_constant: false}
++  acc: {alignment: not_applicable, reason: recurrent}
++```
++
++```yaml
++# tests/golden/v2/accumulator_loop_metadata.yaml
++module: accumulator
++loop_metadata: {loop_lengths: [1], loop_lengths_complete: true}
+ ```
+ 
+ ```yaml
+@@ -1757,13 +1799,16 @@
+     first_influence: 1
+     history: unbounded
+     acyclic_delays: [1]
+-    loop_lengths: [1]
+-    loop_lengths_complete: true
+-    excluded_paths: []
+     enables: []
+-    domains: [{source: clk, edge: pos, group: null}]
++    domains: [{source: clk, edge: pos}]
+ outputs:
+-  y: {alignment: not_applicable, reason: recurrent, emit_latency_constant: false}
++  y: {alignment: not_applicable, reason: recurrent}
++```
++
++```yaml
++# tests/golden/v2/accumulator_direct_loop_metadata.yaml
++module: accumulator_direct
++loop_metadata: {loop_lengths: [1], loop_lengths_complete: true}
+ ```
+ 
+ ```yaml
+@@ -1781,28 +1826,31 @@
+     first_influence: null  # no combined clock claim
+     history: unbounded
+     acyclic_delays: []
+-    loop_lengths: [1]  # clk_a segment only
+-    loop_lengths_complete: true
+     enables: [en]
+-    domains: [{source: clk_a, edge: pos, group: null}, {source: clk_b, edge: pos, group: null}]
++    domains: [{source: clk_a, edge: pos}, {source: clk_b, edge: pos}]
+     blackboxes: []
+     fsm_gated: false
+-    assumptions: []
+-    excluded_paths: []
+     segments:
+-      - domain: {source: clk_a, edge: pos, group: null}
++      - domain: {source: clk_a, edge: pos}
+         first_influence: 1
+         delays: null
+         enables: [en]
+         recurrent: true
+-      - domain: {source: clk_b, edge: pos, group: null}
++      - domain: {source: clk_b, edge: pos}
+         first_influence: 1
+         delays: [1]
+         enables: []
+         recurrent: false
+     label: "CDC | clk_a ≥1⟲ en, clk_b 1"
+ outputs:
+-  y: {alignment: not_applicable, reason: recurrent, emit_latency_constant: false}
++  y: {alignment: not_applicable, reason: unmodeled_routes}
++```
++
++```yaml
++# tests/golden/v2/cdc_acc_loop_metadata.yaml
++module: cdc_acc
++loop_metadata: {loop_lengths: [1], loop_lengths_complete: true}
++# loop metadata is local to clk_a; P10 also checks this single-flop crossing.
+ warnings:
+   - {code: cdc, from: acc, to: y, source_domain: clk_a, destination_domain: clk_b, synchronizer: false}
+ ```
+@@ -1823,18 +1871,18 @@
+       - {via: cdc, element: "clk:pos→clk:neg", entry_depth: 1, reason: "different active capture edges"}
+     reasons: [cdc]
+     first_influence: null
+-    domains: [{source: clk, edge: pos, group: null}, {source: clk, edge: neg, group: null}]
++    domains: [{source: clk, edge: pos}, {source: clk, edge: neg}]
+     blackboxes: []
+     enables: []
+     fsm_gated: false
+     assumptions: []
+     segments:
+-      - domain: {source: clk, edge: pos, group: null}
++      - domain: {source: clk, edge: pos}
+         first_influence: 1
+         delays: [1]
+         enables: []
+         recurrent: false
+-      - domain: {source: clk, edge: neg, group: null}
++      - domain: {source: clk, edge: neg}
+         first_influence: 1
+         delays: [1]
+         enables: []
+@@ -1900,6 +1948,23 @@
+ Additional checks: initial-to-background refinement preserves progress; reaching the 60-second cap keeps provisional flags; successful completion clears them only after exhaustive refinement; a new save prevents stale results from overwriting the current page. Use deterministic exploration limits for budget correctness tests, and measure the five-second initial-page target separately on the target Linux environment.
+ 
+ ```yaml
++# tests/golden/two_filters_standalone.yaml
++module: filter
++checks:
++  - select: {mode: standalone, module: filter}
++    expected:
++      params: {W: 4}
++      port_widths: {u: 4, y: 4}
++      label: "standalone (defaults)"
++  - select: {mode: standalone, module: filter, params: {W: 16}}
++    expected:
++      params: {W: 16}
++      port_widths: {u: 16, y: 16}
++      label: "standalone"
++      disclose_explicit_params: true
++```
++
++```yaml
+ # tests/golden/v2/two_filters.yaml
+ # First elaborate full top successfully to establish instance context.
+ module: top
+@@ -1942,26 +2007,23 @@
+   two_clock_bindings.inst_a:
+     kind: exact
+     delays: [2]
+-    domains: [{source: two_clock_bindings.clk_a, edge: pos, group: null}]
++    domains: [{source: two_clock_bindings.clk_a, edge: pos}]
+     merged_segment_count: 1
+-    cdc_entries: []
+     clock_claim: "2 clk"
+   two_clock_bindings.inst_b:
+     kind: unknown
+     reason: CDC
+     domains:
+-      - {source: two_clock_bindings.clk_a, edge: pos, group: null}
+-      - {source: two_clock_bindings.clk_b, edge: pos, group: null}
++      - {source: two_clock_bindings.clk_a, edge: pos}
++      - {source: two_clock_bindings.clk_b, edge: pos}
+     segment_delays: [[1], [1]]
+     combined_clock_claim: false
+-    cdc_entries:
+-      - {from: a, to: y, synchronizer: false}
+ module_view:
+   binding_dependent_label: "depends on clock binding"
+   per_instance_results: true
+ ```
+ 
+-Additional binding checks: repeat context binding or change only a parent connection and verify the shared-analysis counter does not increase for an unchanged shared-cache revision. Verify reset-port binding, warnings on a clock port also used as data, separate identities for internal clock generators in different instances, and instance-path-based facts diffs.
++Additional binding checks [v1]: repeat clock binding or change only a parent clock connection and verify the unchanged shared-analysis counter. Check clock ports also used as data and separate identities for internal clock generators in different instances. Instance views say "parent context not applied". [v2] Check reset-port binding, CDC diagnostics and instance-path-based facts diffs.
+ 
+ ```yaml
+ # tests/golden/v2/bound_conditions.yaml
+@@ -2026,11 +2088,10 @@
+     kind: conditional
+     delays: [2]
+     enables: [ren]
+-    domains: [{source: clk, edge: pos, group: null}]
++    domains: [{source: clk, edge: pos}]
+   - from: wdata
+     to: rdata_q
+     kind: unavailable
+-    status: unavailable
+     delays: null
+     reason: "memory write-to-read requires address, enable and collision modeling"
+ ```
+@@ -2055,7 +2116,6 @@
+   - from: wdata
+     to: rdata
+     kind: unavailable
+-    status: unavailable
+     delays: null
+     reason: "memory write-to-read requires address, enable and collision modeling"
+ ```
+@@ -2074,11 +2134,8 @@
+     first_influence: null
+     modeled_delays: [1]
+     acyclic_delays: [1]
+-    modeled_conditions:
+-      - path_delay: 1
+-        terms: [{net: use_ram, value: "0", offset: 1}]
+-        feasible: true
+-        condition_timing: fixed
++    modeled_gates: [use_ram]
++    condition_timing_label: "condition timing not analyzed"
+     unmodeled_routes:
+       - via: memory
+         element: ram
+@@ -2090,11 +2147,25 @@
+   y:
+     alignment: not_applicable
+     reason: unmodeled_routes
+-    emit_latency_constant: false
+     marker: "timing incomplete"
+ ```
+ 
+-Additional route-split checks: modeled bypasses alongside CDC and blackbox routes retain route-local facts while overall timing stays unknown; a pair with memory plus CDC/blackbox uses unavailable and lists all reasons. Responses always include both modeled_delays and unmodeled_routes. Empty modeled routes do not imply no dependency. No overall minimum, alignment or LATENCY is derived from a modeled subset; provisional condition exploration remains disclosed independently. Diagram memory ingress/egress must not create a traversable write-to-read analysis edge.
++Additional route-split checks: modeled bypasses alongside CDC and blackbox routes retain route-local facts while overall timing stays unknown; a pair with memory plus CDC/blackbox uses unavailable and lists all reasons. Responses always include both modeled_delays and unmodeled_routes. Empty modeled routes do not imply no dependency. No overall minimum or alignment is derived from a modeled subset. In v2, also withhold LATENCY and disclose provisional condition exploration independently. Diagram memory ingress/egress must not create a traversable write-to-read analysis edge.
++
++```yaml
++# tests/golden/v2/ram_bypass_indexed.yaml
++module: ram_bypass
++paths:
++  - from: u
++    to: y
++    modeled_conditions:
++      - path_delay: 1
++        terms: [{net: use_ram, value: "0", offset: 1}]
++        feasible: true
++        condition_timing: fixed
++outputs:
++  y: {emit_latency_constant: false}
++```
+ 
+ ```yaml
+ # tests/golden/v2/ram_bypass_external_gating.yaml
+@@ -2125,9 +2196,13 @@
+       entry_depth: 0
+       reason: "write-to-read not modeled"
+       external_terms: [{net: use_ram, value: "1", offset: null}]
+-local_constant_v1:
+-  module: ram_bypass_local
+-  all_scopes:
++```
++
++```yaml
++# tests/golden/ram_bypass_local.yaml
++module: ram_bypass_local
++local_constant:
++  full_and_standalone:
+     kind: exact
+     delays: [1]
+     modeled_delays: [1]
+@@ -2136,8 +2211,8 @@
+     excluded_routes:
+       - via: memory
+         element: ram
+-        contradiction: [{net: USE_RAM, value: "1", offset: null}]
++        contradiction: [{net: USE_RAM, value: "1"}]
+         evidence_contains: ["USE_RAM", "1'b0", "ram_bypass_local.sv:"]
+ ```
+ 
+-If frontend optimization removes the local-constant memory route before IR loading, assert the exact bypass result but do not invent a removed netlist route or its exclusion evidence. Use a synthetic retained-route IR fixture to test constant pruning and evidence. Additional checks: opposite alias literals with unknown offsets do not prune; equal known offsets may prune; a known constant contradicts at any offset; failed checks retain the route; exclusions persist in tables and structural view after timing becomes exact. Full-scope v2 and subtree entries coexist under distinct result identities.
++If frontend optimization removes the local-constant memory route before IR loading, assert the exact bypass result but do not invent a removed netlist route or its exclusion evidence. Use a synthetic retained-route IR fixture to test constant pruning and evidence. Additional checks [v2]: opposite alias literals with unknown offsets do not prune; equal known offsets may prune; a known constant contradicts at any offset; failed checks retain the route; exclusions persist in tables and structural view after timing becomes exact. Full-scope v2 and subtree entries coexist under distinct result identities.

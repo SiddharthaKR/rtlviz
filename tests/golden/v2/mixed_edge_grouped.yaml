@@ -1,0 +1,24 @@
+# tests/golden/v2/mixed_edge_grouped.yaml
+module: mixed_edge_grouped
+config:
+  clock_groups: {g: ["clk:pos", "clk_n:neg"]}
+paths:
+  - from: u
+    to: y
+    kind: exact
+    recurrent: false
+    structural_delays: [2]
+    delays: [2]
+    first_influence: 2
+    domains: [{source: clk, edge: pos, group: g}]
+    enables: []
+    blackboxes: []
+    fsm_gated: false
+    assumptions: ["assumed (clock_groups: g)"]
+    segments:
+      - domain: {source: clk, edge: pos, group: g}
+        first_influence: 2
+        delays: [2]
+        enables: []
+        recurrent: false
+    label: "2 clk — assumed (clock_groups: g)"

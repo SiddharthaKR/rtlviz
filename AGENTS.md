@@ -1,0 +1,29 @@
+# rtlviz working instructions
+
+Read PLAN.md. Decision 20's release matrix overrides earlier feature requirements;
+Decision 22 governs the approved PyRPL split elaboration strategy.
+Primary repo: /home/siddhartha/rtlviz in Ubuntu WSL. Windows RTLVIZ is a mirror.
+Verification uses source ~/tools/oss-cad-suite-20261106/environment and .venv/bin/python.
+Network is off; no writes outside the repo. Use repository-local temp/cache paths.
+
+Phase 1 acceptance passed on branch phase-1; stop for user review before Phase 2.
+Broad regressions retain two non-blocking slang/auto-primary width failures,
+P1-KI-01 in docs/phase-1-progress.md. Do not claim the entire suite is green.
+v1 is M1 visual core.
+Keep Python backend logic independent of the future thin VS Code extension.
+Never invent connectivity or silently implement deferred v2 claims.
+Never flatten/synth/techmap/wreduce/share/opt-full or move memory output flops.
+Use read_slang --keep-hierarchy. Approved frontend config is auto/slang/verilog:
+auto retries the entire design with read_verilog -sv after slang failure and
+records the located reason. Each elaboration process uses one frontend. The
+approved PyRPL split uses a pyslang signature-only generated stub for
+red_pitaya_pwm in the parent verilog elaboration, then analyzes original PWM
+children separately with slang per distinct parameter set. Never patch upstream
+RTL. Split-derived summaries require design-in-parts frontend provenance.
+CLI stdout is exactly one JSON object; logs go to stderr; failures exit nonzero.
+Hash semantic inputs separately from run/presentation settings.
+v1 golden discovery excludes tests/golden/v2. V2 specs are not v1 assertions.
+
+Checks: .venv/bin/python -m pytest backend/tests
+Frontend: .venv/bin/python -m rtlviz elaborate <files...> --top <module>
+Progress/rulings: docs/phase-1-progress.md.

@@ -1,0 +1,13 @@
+{
+  "version": "Yosys 0.70+344 (git sha1 2f2307ad6, Release, Clang /usr/bin/clang++ 21.1.8)",
+  "results": {
+    "slang": {
+      "ok": false,
+      "error": "../../../tmp/rtlviz-t7i7umyz/library-2.sv:17002: ERROR: value of type 'real' is unsupported for conversion to bits in this context"
+    },
+    "verilog": {
+      "ok": false,
+      "error": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pwm.sv:33: ERROR: syntax error, unexpected TOK_INT"
+    }
+  }
+}

@@ -1,0 +1,156 @@
+representation for module `\SYSMON'.
+Generating RTLIL representation for module `\XADC'.
+Generating RTLIL representation for module `\SYSMONE1'.
+Generating RTLIL representation for module `\SYSMONE4'.
+Generating RTLIL representation for module `\GTPA1_DUAL'.
+Generating RTLIL representation for module `\GT11_CUSTOM'.
+Generating RTLIL representation for module `\GT11_DUAL'.
+Generating RTLIL representation for module `\GT11CLK'.
+Generating RTLIL representation for module `\GT11CLK_MGT'.
+Generating RTLIL representation for module `\GTP_DUAL'.
+Generating RTLIL representation for module `\GTX_DUAL'.
+Generating RTLIL representation for module `\CRC32'.
+Generating RTLIL representation for module `\CRC64'.
+Generating RTLIL representation for module `\GTHE1_QUAD'.
+Generating RTLIL representation for module `\GTXE1'.
+Generating RTLIL representation for module `\IBUFDS_GTXE1'.
+Generating RTLIL representation for module `\IBUFDS_GTHE1'.
+Generating RTLIL representation for module `\GTHE2_CHANNEL'.
+Generating RTLIL representation for module `\GTHE2_COMMON'.
+Generating RTLIL representation for module `\GTPE2_CHANNEL'.
+Generating RTLIL representation for module `\GTPE2_COMMON'.
+Generating RTLIL representation for module `\GTXE2_CHANNEL'.
+Generating RTLIL representation for module `\GTXE2_COMMON'.
+Generating RTLIL representation for module `\IBUFDS_GTE2'.
+Generating RTLIL representation for module `\GTHE3_CHANNEL'.
+Generating RTLIL representation for module `\GTHE3_COMMON'.
+Generating RTLIL representation for module `\GTYE3_CHANNEL'.
+Generating RTLIL representation for module `\GTYE3_COMMON'.
+Generating RTLIL representation for module `\IBUFDS_GTE3'.
+Generating RTLIL representation for module `\OBUFDS_GTE3'.
+Generating RTLIL representation for module `\OBUFDS_GTE3_ADV'.
+Generating RTLIL representation for module `\GTHE4_CHANNEL'.
+Generating RTLIL representation for module `\GTHE4_COMMON'.
+Generating RTLIL representation for module `\GTYE4_CHANNEL'.
+Generating RTLIL representation for module `\GTYE4_COMMON'.
+Generating RTLIL representation for module `\IBUFDS_GTE4'.
+Generating RTLIL representation for module `\OBUFDS_GTE4'.
+Generating RTLIL representation for module `\OBUFDS_GTE4_ADV'.
+Generating RTLIL representation for module `\GTM_DUAL'.
+Generating RTLIL representation for module `\IBUFDS_GTM'.
+Generating RTLIL representation for module `\OBUFDS_GTM'.
+Generating RTLIL representation for module `\OBUFDS_GTM_ADV'.
+Generating RTLIL representation for module `\HSDAC'.
+Generating RTLIL representation for module `\HSADC'.
+Generating RTLIL representation for module `\RFDAC'.
+Generating RTLIL representation for module `\RFADC'.
+Generating RTLIL representation for module `\PCIE_A1'.
+Generating RTLIL representation for module `\PCIE_EP'.
+Generating RTLIL representation for module `\PCIE_2_0'.
+Generating RTLIL representation for module `\PCIE_2_1'.
+Generating RTLIL representation for module `\PCIE_3_0'.
+Generating RTLIL representation for module `\PCIE_3_1'.
+Generating RTLIL representation for module `\PCIE40E4'.
+Generating RTLIL representation for module `\PCIE4CE4'.
+Generating RTLIL representation for module `\EMAC'.
+Generating RTLIL representation for module `\TEMAC'.
+Generating RTLIL representation for module `\TEMAC_SINGLE'.
+Generating RTLIL representation for module `\CMAC'.
+Generating RTLIL representation for module `\CMACE4'.
+Generating RTLIL representation for module `\MCB'.
+Generating RTLIL representation for module `\HBM_REF_CLK'.
+Generating RTLIL representation for module `\HBM_SNGLBLI_INTF_APB'.
+Generating RTLIL representation for module `\HBM_SNGLBLI_INTF_AXI'.
+Generating RTLIL representation for module `\HBM_ONE_STACK_INTF'.
+Generating RTLIL representation for module `\HBM_TWO_STACK_INTF'.
+Generating RTLIL representation for module `\PPC405_ADV'.
+Generating RTLIL representation for module `\PPC440'.
+Generating RTLIL representation for module `\PS7'.
+Generating RTLIL representation for module `\PS8'.
+Generating RTLIL representation for module `\ILKN'.
+Generating RTLIL representation for module `\ILKNE4'.
+Generating RTLIL representation for module `\VCU'.
+Generating RTLIL representation for module `\FE'.
+Successfully finished Verilog frontend.
+
+4. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_master.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_master.v' to AST representation.
+Warning: Encountered `translate_off' comment! Such legacy hot comments are supported by Yosys, but are not part of any formal language specification. Using a portable and standards-compliant construct such as `ifdef is recommended!
+Generating RTLIL representation for module `\axi_master'.
+Successfully finished Verilog frontend.
+
+5. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_slave.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_slave.v' to AST representation.
+Generating RTLIL representation for module `\axi_slave'.
+Successfully finished Verilog frontend.
+
+6. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_wr_fifo.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/axi_wr_fifo.v' to AST representation.
+Generating RTLIL representation for module `\axi_wr_fifo'.
+Successfully finished Verilog frontend.
+
+7. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_ams.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_ams.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_ams'.
+Successfully finished Verilog frontend.
+
+8. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg_ch.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg_ch.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_asg_ch'.
+Successfully finished Verilog frontend.
+
+9. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_asg'.
+Successfully finished Verilog frontend.
+
+10. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dfilt1.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dfilt1.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_dfilt1'.
+Successfully finished Verilog frontend.
+
+11. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_hk.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_hk.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_hk'.
+Successfully finished Verilog frontend.
+
+12. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_pid_block'.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v:105: Warning: Identifier `\pause_i' is implicitly declared.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v:107: Warning: Identifier `\pause_p' is implicitly declared.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v:109: Warning: Identifier `\pause_d' is implicitly declared.
+Successfully finished Verilog frontend.
+
+13. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_dsp'.
+Warning: Replacing memory \presum2 with list of registers. See /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v:206
+Warning: Replacing memory \presum1 with list of registers. See /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v:205
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v:297: Warning: Identifier `\dat_b_saturated' is implicitly declared.
+Successfully finished Verilog frontend.
+
+14. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv' to AST representation.
+Generating RTLIL representation for module `\red_pitaya_pll'.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKFBOUT_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT0_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT0_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT1_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT1_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT2_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT2_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT3_PHASE = -45.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT3_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT4_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT4_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT5_PHASE = 0.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKOUT5_DUTY_CYCLE = 0.500000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.CLKIN1_PERIOD = 8.000000 with string.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv:56: Warning: Replacing floating point parameter pll.REF_JITTER1 = 0.010000 with string.
+Successfully finished Verilog frontend.
+
+15. Executing Verilog-2005 frontend: /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pwm.sv
+Parsing SystemVerilog input from `/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pwm.sv' to AST representation.
+/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pwm.sv:33: ERROR: syntax error, unexpected TOK_INT
+

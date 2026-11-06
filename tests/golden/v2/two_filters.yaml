@@ -1,0 +1,24 @@
+# tests/golden/v2/two_filters.yaml
+# First elaborate full top successfully to establish instance context.
+module: top
+instances:
+  top.f_a: {module: filter, params: {W: 8}, input_width: 8, output_width: 8}
+  top.f_b: {module: filter, params: {W: 16}, input_width: 16, output_width: 16}
+checks:
+  - select: {working_top: top.f_a}
+    expected:
+      params: {W: 8}
+      port_widths: {u: 8, y: 8}
+      label: "scope: top.f_a, boundary unconstrained; feasibility, enables and kinds may differ in full-design context"
+      boundary_clock: {source: top.clk, edge: pos, group: null}
+  - select: {working_top: filter}
+    expected_error:
+      code: ambiguous_instance
+      matches:
+        - {path: top.f_a, params: {W: 8}}
+        - {path: top.f_b, params: {W: 16}}
+  - select: {mode: standalone, module: filter}
+    expected:
+      params: {W: 4}
+      port_widths: {u: 4, y: 4}
+      label: "standalone (defaults)"

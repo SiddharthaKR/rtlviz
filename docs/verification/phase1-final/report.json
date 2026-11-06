@@ -1,0 +1,205 @@
+{
+  "commands": {
+    "tool-version": {
+      "argv": [
+        "yosys",
+        "-V"
+      ],
+      "returncode": 0
+    },
+    "regressions": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "-m",
+        "pytest",
+        "backend/tests",
+        "-q",
+        "--tb=long",
+        "--basetemp=.rtlviz/phase1-regressions"
+      ],
+      "returncode": 1
+    },
+    "acceptance-tests": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "-m",
+        "pytest",
+        "backend/tests",
+        "-q",
+        "--basetemp=.rtlviz/phase1-acceptance-tests",
+        "--deselect=tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[slang]",
+        "--deselect=tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[auto]"
+      ],
+      "returncode": 0
+    },
+    "pid": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "scripts/phase1_acceptance.py",
+        "pid"
+      ],
+      "returncode": 0
+    },
+    "pyrpl": {
+      "argv": [
+        "/home/siddhartha/rtlviz/.venv/bin/python",
+        "scripts/phase1_acceptance.py",
+        "pyrpl"
+      ],
+      "returncode": 0
+    },
+    "upstream-status": {
+      "argv": [
+        "git",
+        "-C",
+        "examples/pyrpl_src",
+        "status",
+        "--porcelain"
+      ],
+      "returncode": 0
+    }
+  },
+  "tiny": [
+    {
+      "fixture": "two_stage",
+      "top": "two_stage",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "fsm_counter",
+      "top": "fsm_counter",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mux_reg",
+      "top": "mux_reg",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "accumulator",
+      "top": "accumulator",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "accumulator_direct",
+      "top": "accumulator_direct",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "cdc_acc",
+      "top": "cdc_acc",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mixed_edge",
+      "top": "mixed_edge",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_sync",
+      "top": "ram_sync",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_async",
+      "top": "ram_async",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_bypass",
+      "top": "ram_bypass",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "ram_bypass_local",
+      "top": "ram_bypass_local",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "reconverge20",
+      "top": "reconverge20",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "mixed_depth",
+      "top": "mixed_depth",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    },
+    {
+      "fixture": "two_clock_bindings",
+      "top": "two_clock_bindings",
+      "ok": true,
+      "frontend": "slang",
+      "cache_hit": true
+    }
+  ],
+  "source_unchanged": true,
+  "source_manifest": {
+    "examples/pyrpl_src/pyrpl/fpga/rtl/axi_master.v": "5ec0fd91c99c08a1b496b514cda082a9822d9623c76c83af313fb25dcaa10b48",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/axi_slave.v": "2dada7badeb25baf0bea61a98fdc85225ca35e1c2fb7fc3e961604b864324ef0",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/axi_wr_fifo.v": "4f801a1c9123f4f5c7bf09804a4afed4e878f8887760b3e3fe4389d0673bf848",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/pwm.sv": "e3f196e8bf9532193ab7438ef7c9a54ecf774e61eabbb9e81a509bf571b792fe",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_adv_trigger.v": "cc66703719d3e39f63759ea5594b4103fc0777dd59fc16514867afb166643239",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_ams.v": "60192cbf1377862bb2048fa806253f778aec8f5d78428e0545e09616fd0c9417",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg.v": "547f32ae750f76153c677563c5acff40be70c0faefba739db5265d3ce6d19dec",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_asg_ch.v": "831011d41266381316228219acbf71ed2fe576e4d045cf5c3e5ddaad135cb5a0",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_compressor_block.v": "d70a45784376244750f1acb8d04018d823b113834ef60f9bc7b79dd18a2544ec",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dfilt1.v": "72cd397388f4897426a5d8f0e5fd5e28c7f9271ae272c9fe5507af83a1700fc9",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_dsp.v": "9aefe14e24075b7df2c4b0a234a9bdda0bb81780fc9b6ee3bd188f0484408069",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v": "f7d944b920a94ec0ea85c081809262c55b524c0164d251fa61f203093e1329ac",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_hk.v": "80848a658335faa5e4331d9feb23b4d2c1cfdd331b70625f8af76bab52641a7a",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iir_block.v": "1c03428debcda9d9dbc4362e2cc8735f4a42c9d8af0a7790c7365f3bfa3b7a25",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iir_block.v.current": "80b288b7fd02ec8c1b84ce7929e268d18ee6a1902b5010cfd3cdd95b29965d27",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_block.v": "7ef1cae4721e98d51881d1cc12488d41d7600fbb8db7a09ed5f395e282e75417",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_demodulator_block.v": "7c503f78d6342e9c2c96a151d97798a50967cafb0e15e74c724eec5df8bd1888",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_fgen_block.v": "c1a463b623e2821763ad0a9186055820bf03b4d62c38e38bc731dbb7658d14f1",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_hpf_block.v": "be83dea9467b958f8ba614823dc55f298a7396dafaa0b04236e59d58e1597fea",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_lpf_block.v": "6685e302eefa4ea1c2b2c2b5fe9e23bcc1f453b4e72240c34ed086a04e25f450",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_iq_modulator_block.v": "01ba3b9125c678ced1d1f9e8e1897e7a1b6aefacfb711ec586950c9291e467fe",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v": "d143c235fdef90d09d9c2aaa017c1437c73ccfe19e128309ddab213a44ca5673",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_normalizer_block.v": "9c5a5d5e7662cf919b6b7c83d97903e0070a1e6db86d52aa823c942d465e40e3",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pfd_block.v": "c271da31182ca6a6c3122564ea7a387d4d3ebc4498fcac4d2572cdc32337c600",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v": "b8e5479fcb0cd7737a04bcd58d5df9a7cb326a3920c8c3d9744080d4ebf28234",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block_with_normalizer.v": "9c1ad29d581045e8e03dc6090421b44aefce1017ca0e4ed7db1f8522f49add55",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pll.sv": "16b18245f341019176aa0c46f7dfeb3e7a4d93325e8e32ccb6ccc57b30701b81",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_prng.v": "f43f3631879086e66494681dc207cc3fc4264ac6ac39e8b12db96f5ac463e574",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_product_sat.v": "3a56b5cfd6e539f2cc04d2a4fa5fd3241a28689662079a5d4ae81048d4cb3552",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_ps.v": "b2157ce9a817920e644bdda3d1b33fc7c4a6ac33d56b953203f1c82cfb185867",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pwm.sv": "702bada7125d747e94934528578924efca9478a79b6bb58553ffd80da8b6fe62",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_saturate.v": "499ede722b58c3a2eb241328054baa4caa3a38e81e49f0f89dee1a567af881de",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_scope.v": "5460d3ab53bfc7e1e51252d9dc0bdb7e7eb509ba3eae35ec7194f1ee2ad04dee",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_top.v": "040b044e7a2655433cd621070b82f79506b2c440ccf9ce38cf22a90a2b4177b2",
+    "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_trigger_block.v": "509201fad775344fdce38c31cdad633362b1c882ff30eb4e51cb0911d5dde7a7"
+  },
+  "known_nonacceptance_tests": [
+    "backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[slang]",
+    "backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[auto]"
+  ],
+  "acceptance_passed": true
+}
