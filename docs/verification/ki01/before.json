@@ -1,0 +1,23 @@
+{
+  "children": [
+    {
+      "file": ".rtlviz/phase1-split-tests/test_split_preserves_source_pa1/27d519b741ed558f1d318864e0cfd581296af58a57affa17928c734967341b8c.json",
+      "width": 8
+    }
+  ],
+  "primary": {
+    "file": ".rtlviz/phase1-split-tests/test_split_preserves_source_pa1/856342d1428bc88109b20aca19ee7c205f5f1c033e5baa78ec90ba0369079db3.json",
+    "cell_parameters": {
+      "W": "00000000000000000000000000001000"
+    },
+    "cell_width": 12,
+    "declaration_width": 12,
+    "declaration_parameters": {}
+  },
+  "stubs": [
+    {
+      "file": ".rtlviz/phase1-split-tests/test_split_preserves_source_pa1/split-interfaces/ba5335ef6e6d5f60538e8a295be339f940bbb49af81c4c2e656858e27f30f9a5.v",
+      "text": "// Generated interface from /home/siddhartha/rtlviz/examples/tiny/split_child.sv; body analyzed separately.\n(* blackbox *)\nmodule split_child #(parameter [31:0] W = 8)(\ninput wire  clk,\ninput wire [ W - 1 : 0 ] d,\noutput wire [ W - 1 : 0 ] q,\noutput wire  unused\n);\nendmodule\n"
+    }
+  ]
+}

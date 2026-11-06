@@ -137,3 +137,29 @@ PLAN.md's release-consistency pass is recorded separately in
 `docs/release-consistency-review.md`. The phase-end commit requested by §11 is
 not made: Git author identity is not configured, and no identity was invented.
 Changes are left reviewable in the repository.
+
+
+## P1-KI-01 follow-up (2026-11-07)
+
+Phase 1 was accepted and committed as `782c21f` with the requested message.
+The subsequent root-cause timebox took under 10 minutes (limit 30 minutes).
+Before the fix, the generated signature was `parameter [31:0] W=8` with
+`d[W-1:0]` (8 bits at the default); the primary instance cell still carried W=8
+but its d/q connections were resized to 12 bits. Its shared blackbox module
+signature was 12 bits, matching the W=12 sibling. The separately elaborated
+child used W=8 and had 8-bit d/q ports. Thus the default and override transfer
+were correct; the damaging step was post-slang `hierarchy` width normalization
+against a shared parameterized blackbox declaration, not typed-default evaluation
+or a missing child override. Evidence: docs/verification/ki01/before.json.
+
+The minimal fix adds `hierarchy -keep_portwidths` only for the primary slang
+process of configured split elaboration. That preserves slang's already resolved
+instance connection widths; the existing independent child-width check is
+unchanged, and signatures are still specialized only after it passes. The setting
+is included in the frontend cache recipe. The two failing cases now pass, and a
+new injected-disagreement test proves the guard still raises. Full suite:
+22 passed (docs/verification/ki01/green.txt). P1-KI-01 is resolved; earlier failure
+logs and acceptance reports above remain historical evidence.
+
+User authorized Phase 2 after this bounded investigation. Stop again for review
+of generated PID and two_stage inventory pages before Phase 3.

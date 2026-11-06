@@ -6,9 +6,10 @@ Primary repo: /home/siddhartha/rtlviz in Ubuntu WSL. Windows RTLVIZ is a mirror.
 Verification uses source ~/tools/oss-cad-suite-20261106/environment and .venv/bin/python.
 Network is off; no writes outside the repo. Use repository-local temp/cache paths.
 
-Phase 1 acceptance passed on branch phase-1; stop for user review before Phase 2.
-Broad regressions retain two non-blocking slang/auto-primary width failures,
-P1-KI-01 in docs/phase-1-progress.md. Do not claim the entire suite is green.
+Phase 1 accepted and committed as 782c21f. P1-KI-01 resolved by scoped hierarchy
+-keep_portwidths; the independent width-disagreement guard MUST remain.
+Current work: Phase 2 IR and inventory pages. User explicitly authorized it.
+Stop after generating PID and two_stage pages for user review before Phase 3.
 v1 is M1 visual core.
 Keep Python backend logic independent of the future thin VS Code extension.
 Never invent connectivity or silently implement deferred v2 claims.

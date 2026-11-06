@@ -142,7 +142,7 @@ def elaborate_split(files, *, top, frontend, split_modules, **options):
             stub.write_text(declaration)
         stubs.append(stub)
     primary_files = [p for p in files if p not in {p for p, _ in selected.values()}]
-    parent = elaborate(primary_files, top=top, frontend=frontend, **{**options, 'stubs': stubs})
+    parent = elaborate(primary_files, top=top, frontend=frontend, **{**options, 'stubs': stubs, 'keep_portwidths': True})
     design = json.loads(parent.netlist.read_text())
     instances = {}
     for owner, module in design['modules'].items():

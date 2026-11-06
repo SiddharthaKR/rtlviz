@@ -100,7 +100,7 @@ def _elaborate_once(
     include_dirs: list[Path] | None = None, params: dict[str, str] | None = None,
     defines: dict[str, str] | None = None, stubs: list[Path] | None = None,
     frontend: str, yosys: str = 'yosys', timeout: float = 60,
-    xilinx: bool = False, requested_frontend: str,
+    xilinx: bool = False, requested_frontend: str, keep_portwidths: bool = False,
     fallback_reason: str | None = None,
 ) -> Elaboration:
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', top):
@@ -137,7 +137,7 @@ def _elaborate_once(
     template_file = template_dir / 'script.ys.j2'
     recipe = dict(files=list(map(str, files)), top=top, include_dirs=list(map(str, includes)),
                   params=params, defines=defines, libraries=list(map(str, libraries)),
-                  frontend=frontend, requested_frontend=requested_frontend,
+                  frontend=frontend, requested_frontend=requested_frontend, keep_portwidths=keep_portwidths,
                   yosys=version_run.stdout.strip(),
                   slang=file_hash(plugin) if frontend == 'slang' and plugin.exists() else
                         (slang.stdout if slang is not None else None),
@@ -193,7 +193,7 @@ def _elaborate_once(
             frontend=frontend, libraries=list(map(quote, libraries)), top=top,
             options=' '.join(options), files=' '.join(map(quote, files)),
             params={k: quote(v) for k, v in params.items()}, output=quote(output),
-            slang_args=str(slang_args))
+            slang_args=str(slang_args), keep_portwidths=keep_portwidths)
         script_path = work / 'script.ys'
         script_path.write_text(script)
         before = {str(p): file_hash(p) for p in candidates}

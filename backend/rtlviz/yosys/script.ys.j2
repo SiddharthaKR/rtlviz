@@ -3,7 +3,7 @@
 {% endfor %}{% endif %}{% if frontend == 'slang' %}read_slang -F {{ slang_args }}
 {% else %}read_verilog -sv {{ options }} {{ files }}
 {% for key, value in params.items() %}chparam -set {{ key }} {{ value }} {{ top }}
-{% endfor %}{% endif %}hierarchy -check -top {{ top }}
+{% endfor %}{% endif %}hierarchy -check{% if keep_portwidths and frontend == 'slang' %} -keep_portwidths{% endif %} -top {{ top }}
 proc
 opt_clean
 opt_dff

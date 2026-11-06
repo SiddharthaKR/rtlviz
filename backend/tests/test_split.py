@@ -65,3 +65,25 @@ def test_dependent_defaults_and_child_body_invalidation(tmp_path):
     second = elaborate([parent, child], **args)
     assert second.revision != first.revision and not second.cache_hit
     assert second.split_results[0]['revision'] != first.split_results[0]['revision']
+
+
+def test_split_width_guard_rejects_disagreement(tmp_path, monkeypatch):
+    from dataclasses import replace
+    from rtlviz import split
+    real_elaborate = split.elaborate
+
+    def corrupt_child(files, **kwargs):
+        result = real_elaborate(files, **kwargs)
+        if kwargs['top'] == 'split_child':
+            data = json.loads(result.netlist.read_text())
+            data['modules']['split_child']['ports']['d']['bits'].append(9999)
+            bad = tmp_path / 'bad-child.json'
+            bad.write_text(json.dumps(data))
+            return replace(result, netlist=bad)
+        return result
+
+    monkeypatch.setattr(split, 'elaborate', corrupt_child)
+    with pytest.raises(FrontendError, match='split interface width disagrees'):
+        elaborate([ROOT / 'examples/tiny/split_top.v', ROOT / 'examples/tiny/split_child.sv'],
+                  top='split_top', frontend='slang', cache_dir=tmp_path / 'cache',
+                  split_modules={'split_child': {'frontend': 'slang'}})

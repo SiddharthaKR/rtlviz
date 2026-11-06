@@ -1,0 +1,198 @@
+.FF...                                                                   [100%]
+=================================== FAILURES ===================================
+___ test_split_preserves_source_parameters_blackboxes_and_provenance[slang] ____
+
+tmp_path = PosixPath('/home/siddhartha/rtlviz/.rtlviz/ki01-red/test_split_preserves_source_pa1')
+primary = 'slang'
+
+    @pytest.mark.parametrize('primary', ['verilog', 'slang', 'auto'])
+    def test_split_preserves_source_parameters_blackboxes_and_provenance(tmp_path, primary):
+        files = [ROOT / 'examples/tiny/split_top.v', ROOT / 'examples/tiny/split_child.sv']
+        before = [file_hash(p) for p in files]
+        args = dict(top='split_top', frontend=primary, cache_dir=tmp_path,
+                    split_modules={'split_child': {'frontend': 'slang'}})
+>       result = elaborate(files, **args)
+
+backend/tests/test_split.py:18: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/rtlviz/frontend.py:245: in elaborate
+    return elaborate_split(files, top=top, frontend=frontend, split_modules=split_modules, **options)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+files = [PosixPath('/home/siddhartha/rtlviz/examples/tiny/split_top.v'), PosixPath('/home/siddhartha/rtlviz/examples/tiny/split_child.sv')]
+top = 'split_top', frontend = 'slang'
+split_modules = {'split_child': {'frontend': 'slang'}}
+options = {'cache_dir': PosixPath('/home/siddhartha/rtlviz/.rtlviz/ki01-red/test_split_preserves_source_pa1')}
+
+    def elaborate_split(files, *, top, frontend, split_modules, **options):
+        validate_splits(split_modules)
+        if top in split_modules:
+            raise FrontendError('split_modules cannot contain the primary top; select its frontend directly')
+        files = [Path(p).resolve(strict=True) for p in files]
+        includes = [Path(p).resolve() for p in options.get('include_dirs', [])]
+        defines = options.get('defines', {})
+        pre = pyslang.parsing.PreprocessorOptions()
+        pre.additionalIncludePaths = list(map(str, includes))
+        pre.predefines = ['SYNTHESIS=1', 'YOSYS=1'] + [f'{k}={v}' for k, v in defines.items()]
+        selected = {}
+        for path in files:
+            tree = pyslang.syntax.SyntaxTree.fromFile(str(path), pyslang.SourceManager(), pyslang.Bag([pre]))
+            members = list(getattr(tree.root, 'members', [tree.root]))
+            modules = [m for m in members if m.kind == pyslang.syntax.SyntaxKind.ModuleDeclaration]
+            for module in modules:
+                name = module.header.name.valueText
+                if name not in split_modules:
+                    continue
+                if name in selected:
+                    raise FrontendError(f'duplicate split module: {name}')
+                # Feeding a rewritten source file to either frontend is forbidden.
+                if len(modules) != 1 or len(members) != 1:
+                    raise FrontendError(f'{path}: split module {name} must have its own compilation unit in v1; source rewriting is forbidden')
+                selected[name] = (path, make_stub(module, path))
+        missing = split_modules.keys() - selected.keys()
+        if missing:
+            raise FrontendError('missing split modules: ' + ', '.join(sorted(missing)))
+        deps = source_dependencies(files, includes, defines)
+        before = {str(p): file_hash(p) for p in deps | set(files)}
+        cache = Path(options.get('cache_dir', '.rtlviz/cache')).resolve()
+        interfaces = cache / 'split-interfaces'
+        interfaces.mkdir(parents=True, exist_ok=True)
+        stubs = list(options.get('stubs', []))
+        for name, (path, declaration) in selected.items():
+            stub = interfaces / (digest([str(path), declaration]) + '.v')
+            if not stub.exists():
+                stub.write_text(declaration)
+            stubs.append(stub)
+        primary_files = [p for p in files if p not in {p for p, _ in selected.values()}]
+        parent = elaborate(primary_files, top=top, frontend=frontend, **{**options, 'stubs': stubs})
+        design = json.loads(parent.netlist.read_text())
+        instances = {}
+        for owner, module in design['modules'].items():
+            for cellname, cell in module.get('cells', {}).items():
+                name = cell['type']
+                if name not in selected:
+                    continue
+                params = resolved_parameters(name, selected[name][1], cell.get('parameters', {}))
+                key = (name, json.dumps(params, sort_keys=True))
+                instances.setdefault(key, []).append((owner, cellname, cell))
+        results = []
+        child_hits = True
+        for (name, encoded), cells in sorted(instances.items()):
+            params = json.loads(encoded)
+            if any(not isinstance(v, str) or not v or set(v) - set('01xz') for v in params.values()):
+                raise FrontendError(f'{name}: non-integral split parameter is unavailable in v1')
+            overrides = {k: f"{len(v)}'b{v}" for k, v in params.items()}
+            child = elaborate([selected[name][0]], top=name, frontend=split_modules[name]['frontend'],
+                              **{**options, 'params': overrides})
+            child_hits = child_hits and child.cache_hit
+            child_design = json.loads(child.netlist.read_text())
+            ports = child_design['modules'][name]['ports']
+            for owner, cellname, cell in cells:
+                for port, bits in cell['connections'].items():
+                    if not bits and port in ports and ports[port]['direction'] == 'output':
+                        continue  # An explicitly unconnected output has no parent bits.
+                    if port not in ports or len(bits) != len(ports[port]['bits']):
+>                       raise FrontendError(f'{owner}.{cellname}.{port}: split interface width disagrees with separate elaboration')
+E                       rtlviz.frontend.FrontendError: split_top.child_default.d: split interface width disagrees with separate elaboration
+
+backend/rtlviz/split.py:173: FrontendError
+____ test_split_preserves_source_parameters_blackboxes_and_provenance[auto] ____
+
+tmp_path = PosixPath('/home/siddhartha/rtlviz/.rtlviz/ki01-red/test_split_preserves_source_pa2')
+primary = 'auto'
+
+    @pytest.mark.parametrize('primary', ['verilog', 'slang', 'auto'])
+    def test_split_preserves_source_parameters_blackboxes_and_provenance(tmp_path, primary):
+        files = [ROOT / 'examples/tiny/split_top.v', ROOT / 'examples/tiny/split_child.sv']
+        before = [file_hash(p) for p in files]
+        args = dict(top='split_top', frontend=primary, cache_dir=tmp_path,
+                    split_modules={'split_child': {'frontend': 'slang'}})
+>       result = elaborate(files, **args)
+
+backend/tests/test_split.py:18: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+backend/rtlviz/frontend.py:245: in elaborate
+    return elaborate_split(files, top=top, frontend=frontend, split_modules=split_modules, **options)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+files = [PosixPath('/home/siddhartha/rtlviz/examples/tiny/split_top.v'), PosixPath('/home/siddhartha/rtlviz/examples/tiny/split_child.sv')]
+top = 'split_top', frontend = 'auto'
+split_modules = {'split_child': {'frontend': 'slang'}}
+options = {'cache_dir': PosixPath('/home/siddhartha/rtlviz/.rtlviz/ki01-red/test_split_preserves_source_pa2')}
+
+    def elaborate_split(files, *, top, frontend, split_modules, **options):
+        validate_splits(split_modules)
+        if top in split_modules:
+            raise FrontendError('split_modules cannot contain the primary top; select its frontend directly')
+        files = [Path(p).resolve(strict=True) for p in files]
+        includes = [Path(p).resolve() for p in options.get('include_dirs', [])]
+        defines = options.get('defines', {})
+        pre = pyslang.parsing.PreprocessorOptions()
+        pre.additionalIncludePaths = list(map(str, includes))
+        pre.predefines = ['SYNTHESIS=1', 'YOSYS=1'] + [f'{k}={v}' for k, v in defines.items()]
+        selected = {}
+        for path in files:
+            tree = pyslang.syntax.SyntaxTree.fromFile(str(path), pyslang.SourceManager(), pyslang.Bag([pre]))
+            members = list(getattr(tree.root, 'members', [tree.root]))
+            modules = [m for m in members if m.kind == pyslang.syntax.SyntaxKind.ModuleDeclaration]
+            for module in modules:
+                name = module.header.name.valueText
+                if name not in split_modules:
+                    continue
+                if name in selected:
+                    raise FrontendError(f'duplicate split module: {name}')
+                # Feeding a rewritten source file to either frontend is forbidden.
+                if len(modules) != 1 or len(members) != 1:
+                    raise FrontendError(f'{path}: split module {name} must have its own compilation unit in v1; source rewriting is forbidden')
+                selected[name] = (path, make_stub(module, path))
+        missing = split_modules.keys() - selected.keys()
+        if missing:
+            raise FrontendError('missing split modules: ' + ', '.join(sorted(missing)))
+        deps = source_dependencies(files, includes, defines)
+        before = {str(p): file_hash(p) for p in deps | set(files)}
+        cache = Path(options.get('cache_dir', '.rtlviz/cache')).resolve()
+        interfaces = cache / 'split-interfaces'
+        interfaces.mkdir(parents=True, exist_ok=True)
+        stubs = list(options.get('stubs', []))
+        for name, (path, declaration) in selected.items():
+            stub = interfaces / (digest([str(path), declaration]) + '.v')
+            if not stub.exists():
+                stub.write_text(declaration)
+            stubs.append(stub)
+        primary_files = [p for p in files if p not in {p for p, _ in selected.values()}]
+        parent = elaborate(primary_files, top=top, frontend=frontend, **{**options, 'stubs': stubs})
+        design = json.loads(parent.netlist.read_text())
+        instances = {}
+        for owner, module in design['modules'].items():
+            for cellname, cell in module.get('cells', {}).items():
+                name = cell['type']
+                if name not in selected:
+                    continue
+                params = resolved_parameters(name, selected[name][1], cell.get('parameters', {}))
+                key = (name, json.dumps(params, sort_keys=True))
+                instances.setdefault(key, []).append((owner, cellname, cell))
+        results = []
+        child_hits = True
+        for (name, encoded), cells in sorted(instances.items()):
+            params = json.loads(encoded)
+            if any(not isinstance(v, str) or not v or set(v) - set('01xz') for v in params.values()):
+                raise FrontendError(f'{name}: non-integral split parameter is unavailable in v1')
+            overrides = {k: f"{len(v)}'b{v}" for k, v in params.items()}
+            child = elaborate([selected[name][0]], top=name, frontend=split_modules[name]['frontend'],
+                              **{**options, 'params': overrides})
+            child_hits = child_hits and child.cache_hit
+            child_design = json.loads(child.netlist.read_text())
+            ports = child_design['modules'][name]['ports']
+            for owner, cellname, cell in cells:
+                for port, bits in cell['connections'].items():
+                    if not bits and port in ports and ports[port]['direction'] == 'output':
+                        continue  # An explicitly unconnected output has no parent bits.
+                    if port not in ports or len(bits) != len(ports[port]['bits']):
+>                       raise FrontendError(f'{owner}.{cellname}.{port}: split interface width disagrees with separate elaboration')
+E                       rtlviz.frontend.FrontendError: split_top.child_default.d: split interface width disagrees with separate elaboration
+
+backend/rtlviz/split.py:173: FrontendError
+=========================== short test summary info ============================
+FAILED backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[slang]
+FAILED backend/tests/test_split.py::test_split_preserves_source_parameters_blackboxes_and_provenance[auto]
+2 failed, 4 passed in 0.83s
