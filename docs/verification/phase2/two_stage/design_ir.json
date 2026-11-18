@@ -301,7 +301,8 @@
       "elaboration_inputs": [
         "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv"
       ],
-      "error": null
+      "error": null,
+      "reachable": true
     }
   },
   "based_on_revision": "472b2b9bb3ecd1aea7f1f9b90db0ef5fa9f12b42d7c30b3459dc01fdbb132afa",
