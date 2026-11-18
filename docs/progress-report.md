@@ -1,37 +1,66 @@
 # rtlviz progress report
 
-## Status
+## Status (2026-11-19)
 
-Phase 1 is accepted and committed. P1-KI-01 is fixed and committed. Phase 2 is
-accepted (2026-11-18) by the delegated reviewer; see the reviewer verdict at the
-end of [phase-2-progress.md](phase-2-progress.md). Workflow: Codex edits the
-Windows working copy (its sandbox cannot run WSL); the reviewer syncs to primary
-WSL, runs all checks there, and commits accepted phases.
-Phase 3 (zero-config + workspace index) and Phase 4 (VS Code extension shell)
-are accepted 2026-11-19: 90 passed in primary WSL; extension compiles with 15 mocha
-tests passing. Phase 4's VS Code WSL acceptance is manual (extension/MANUAL-ACCEPTANCE.md).
-P5a (graph/SCC/delay-set timing, `rtlviz analyze`) and P13 (FSM extraction and timing,
-`rtlviz fsm`, `gen --fsm`) are accepted 2026-11-19: 164 passed in primary WSL. Codex hit
-its usage limit during the last review rounds; the reviewer finished the final P5a gate-naming
-fix and P13 diagram wiring. v2 P11 (`rtlviz inst`/`tb`) is accepted 2026-11-19 (183 passed). Remaining v1: P5b (cone partition + Mermaid diagrams), P7 (path queries).
-P3 reviewer round 2: **85 passed, 1 skipped (PyRPL)** on the preceding tree;
-the reviewer confirmed all three no-config acceptance commands succeed.
-Current changes distinguish full design tops from standalone child selections
-using workspace parentage, with JSON/IR/page assertions. They await rerun.
-No Python/Yosys/WSL tests ran locally.
-P5a has not started.
+Workflow: implementers (Codex on the Windows mirror, or Claude subagents in per-phase git
+worktrees next to it) never commit to the primary repo. The delegated reviewer (Claude) syncs
+each phase to primary WSL `/home/siddhartha/rtlviz` (branch `phase-1`), runs the full suite there
+with the PyRPL sources present, reviews against PLAN.md, and commits accepted phases.
 
-Latest reviewer follow-up: the preceding primary WSL tree ran with **56 passed,
-0 skipped**; PID and two_stage inventory facts/source links were reviewed and
-regeneration was byte-identical. Full PyRPL generation succeeded in 10.6 seconds
-but rendered unused library declarations and duplicate split stubs. Round 4 now
-marks unreachable IR modules explicitly, limits active pages/index to reachable
-inventory modules, and links split instances directly to independent child
-pages. Rerun result: 59 passed in WSL; PyRPL now renders 46 pages. See `phase-2-progress.md`.
+### Accepted and committed in primary WSL
 
-The remaining sections below describe the saved state before the 2026-11-18
-implementation and are historical. The current user instruction overrides the
-primary-checkout instructions: edit only the Windows mirror, do not commit.
+| Phase | Release | What | Commit | Evidence |
+| --- | --- | --- | --- | --- |
+| P1 | v1 | toolchain, frontend, split elaboration | `782c21f`, `31f2ff8` | phase-1-progress.md |
+| P2 | v1 | IR, registers, Markdown inventory pages, `gen` | `5a5afba`, `af38e95` | phase-2-progress.md |
+| P3 | v1 | zero-config `gen`, workspace index, stubs | `0ebd9ce` | phase-3-progress.md |
+| P4 | v1 | VS Code extension shell (automated checks) | `0ebd9ce` | phase-4-progress.md |
+| P5a | v1 | graph, SCC, delay sets, `analyze` | `ef1e3a6` | phase-5a-progress.md |
+| P13 | v1 | FSM extraction/timing, `fsm`, `gen --fsm` | `ef1e3a6` | phase-13-progress.md |
+| P11 | v2 | `inst`, `tb` skeletons | `f886f67` | phase-11-progress.md |
+
+Latest full suite in primary WSL: **183 passed, 2 skipped** (the 2 skips are v1 goldens whose
+assertions belong to other phases).
+
+### Paused work in progress (not reviewed, not merged)
+
+Each lives in its own git worktree next to the Windows mirror
+(`C:\Users\siddh\Documents\Personal\RTLVIZ-<id>`, branch `<id>`). Treat as unverified until reviewed.
+
+| Worktree | Phase | Scope |
+| --- | --- | --- |
+| RTLVIZ-p5b | P5b (v1) | cone partition (`blocks.py`) + Mermaid diagrams |
+| RTLVIZ-p8 | P8 (v2) | register maps, PyRPL driver diff, TB register helpers |
+| RTLVIZ-p10 | P10 (v2) | fixed-point/CDC/comb-loop warnings, VS Code diagnostics |
+| RTLVIZ-p12 | P12 (v2) | `rtlviz lint` (MCP `rtl_lint` waits for P9) |
+
+## Task backlog (for later)
+
+Manual (needs a human):
+1. P4 manual acceptance in VS Code WSL: install `~/rtlviz/extension/rtlviz-0.1.0.vsix`, set
+   `rtlviz.pythonPath` to `~/rtlviz/.venv/bin/python`, follow extension/MANUAL-ACCEPTANCE.md.
+
+Review/merge (reviewer):
+2. Review each paused worktree: run `rtlviz-verify-wt.sh RTLVIZ-<id>`, check its
+   docs/phase-<N>-progress.md claims against PLAN acceptance, merge into the mirror, run
+   `rtlviz-integrate.sh <base>` in WSL, commit.
+3. P12: apply the proposed AGENTS.md lint-loop rules from docs/phase-12-progress.md.
+
+Remaining implementation, in PLAN build order:
+4. P5b (v1) acceptance: PID diagram filter → error → P/I → sum → saturation with integrator
+   recurrence; D path only with DERIVATIVE=1; no PyRPL diagram over 30 nodes.
+5. P7 (v1): `path`/`cone`/`load` CLI, query pages, extension right-click commands; agrees with
+   P5a/P5b; under 1 s on cached designs. Completes v1.
+6. P9 (v2): `--format compact`, MCP stdio server (`rtl_ports`, `rtl_cone`, `rtl_path`,
+   `rtl_regmap`, `rtl_summary`, plus `rtl_fsm`, `rtl_lint`); `mcp==1.9.4` is installed in the venv.
+7. P14 (v2): facts snapshots, `rtlviz diff`, "Changes since last commit", `rtl_facts_diff`.
+8. P15 (v2): value check / decision gate — stop and report to the user.
+9. P6 (v2/M3): large designs at PyRPL scale.
+
+Known follow-ups:
+- Markdown escapes `_` as `&#95;` (renders correctly, hard to read in source).
+- cocotb is not installed; generated cocotb tests are syntax-checked only.
+- Codex usage limit was hit 2026-11-19 00:30 (reset 04:16).
 
 Primary repository: `/home/siddhartha/rtlviz` in `Ubuntu-22.04` WSL.
 Current branch: `phase-1`. Windows RTLVIZ is a mirror, not the working checkout.
