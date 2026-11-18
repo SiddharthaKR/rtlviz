@@ -1,0 +1,28 @@
+{
+  "dependencies": {
+    "/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv": "2c9d8b95293abe6c5eb33ea3a948de053e135d8c10f046503b218c26886d8dc3"
+  },
+  "fallback_reason": null,
+  "frontend": "verilog",
+  "module_parameters": {},
+  "recipe": {
+    "analyzer": "0.1.1",
+    "defines": {},
+    "files": [
+      "/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv"
+    ],
+    "frontend": "verilog",
+    "include_dirs": [],
+    "keep_portwidths": false,
+    "libraries": [],
+    "params": {},
+    "requested_frontend": "verilog",
+    "script": "b09b2b83cf875f0c63f2988a52c518d36d4f7bec5ec850bcede802de90c50e13",
+    "slang": null,
+    "top": "fsm_counter",
+    "yosys": "Yosys 0.70+336 (git sha1 8f3cc3d0c, Release, Clang /usr/bin/clang++ 21.1.8)"
+  },
+  "requested_frontend": "verilog",
+  "revision": "252f704f4a2c82a64591baed200464797d156320a184d4e92291468c709856fa",
+  "warnings": []
+}

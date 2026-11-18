@@ -1,0 +1,28 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/two_clock_bindings.yaml
+module: two_clock_bindings
+shared:
+  module: clock_pair
+  analysis_runs: 1  # assert via shared-analysis cache counter
+  structural_delays: [2]
+  symbolic_segments:
+    - {source: clk1, edge: pos, delays: [1]}
+    - {source: clk2, edge: pos, delays: [1]}
+instances:
+  two_clock_bindings.inst_a:
+    kind: exact
+    delays: [2]
+    domains: [{source: two_clock_bindings.clk_a, edge: pos}]
+    merged_segment_count: 1
+    clock_claim: "2 clk"
+  two_clock_bindings.inst_b:
+    kind: unknown
+    reason: CDC
+    domains:
+      - {source: two_clock_bindings.clk_a, edge: pos}
+      - {source: two_clock_bindings.clk_b, edge: pos}
+    segment_delays: [[1], [1]]
+    combined_clock_claim: false
+module_view:
+  binding_dependent_label: "depends on clock binding"
+  per_instance_results: true

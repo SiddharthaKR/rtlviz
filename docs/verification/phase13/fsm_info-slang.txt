@@ -1,0 +1,191 @@
+
+-- Executing script file `/tmp/p13cap-slang/fsm/fsm-kxxol6_4/fsm.ys' --
+
+1. Executing JSON frontend.
+Importing module fsm_counter from JSON tree.
+
+2. Executing DFFUNMAP pass (unmap clock enable and synchronous reset from FFs).
+
+3. Executing OPT pass (performing simple optimizations).
+
+3.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fsm_counter.
+<suppressed ~1 debug messages>
+
+3.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fsm_counter'.
+Computing hashes of 45 cells of `\fsm_counter'.
+Finding duplicate cells in `\fsm_counter'.
+Computing hashes of 38 cells of `\fsm_counter'.
+Finding duplicate cells in `\fsm_counter'.
+<suppressed ~21 debug messages>
+Removed a total of 7 cells.
+
+3.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fsm_counter..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+    dead port 2/2 on $mux $procmux$12.
+    dead port 1/2 on $mux $procmux$15.
+    dead port 2/2 on $mux $procmux$21.
+    dead port 1/2 on $mux $procmux$24.
+    dead port 2/2 on $mux $procmux$3.
+    dead port 1/2 on $mux $procmux$35.
+    dead port 2/2 on $mux $procmux$42.
+    dead port 1/2 on $mux $procmux$45.
+    dead port 1/2 on $mux $procmux$57.
+    dead port 2/2 on $mux $procmux$57.
+    dead port 1/2 on $mux $procmux$6.
+    dead port 1/2 on $mux $procmux$61.
+    dead port 2/2 on $mux $procmux$61.
+Removed 13 multiplexer ports.
+<suppressed ~39 debug messages>
+
+3.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fsm_counter.
+Performed a total of 0 changes.
+
+3.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fsm_counter'.
+Computing hashes of 27 cells of `\fsm_counter'.
+Finding duplicate cells in `\fsm_counter'.
+Removed a total of 0 cells.
+
+3.6. Executing OPT_DFF pass (perform DFF optimizations).
+
+3.7. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fsm_counter..
+Removed 0 unused cells and 18 unused wires.
+<suppressed ~1 debug messages>
+
+3.8. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fsm_counter.
+
+3.9. Rerunning OPT passes. (Maybe there is more to do..)
+
+3.10. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \fsm_counter..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Removed 0 multiplexer ports.
+<suppressed ~12 debug messages>
+
+3.11. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \fsm_counter.
+Performed a total of 0 changes.
+
+3.12. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\fsm_counter'.
+Computing hashes of 27 cells of `\fsm_counter'.
+Finding duplicate cells in `\fsm_counter'.
+Removed a total of 0 cells.
+
+3.13. Executing OPT_DFF pass (perform DFF optimizations).
+
+3.14. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fsm_counter..
+
+3.15. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fsm_counter.
+
+3.16. Finished fast OPT passes. (There is nothing left to do.)
+
+4. Executing JSON backend.
+
+5. Executing FSM_DETECT pass (finding FSMs in design).
+Found FSM state register fsm_counter.state.
+
+6. Executing FSM_EXTRACT pass (extracting FSM from design).
+Extracting FSM `\state' from module `\fsm_counter'.
+  found $dff cell for state register: $auto$ff.cc:337:slice$64
+  root of input selection tree: $auto$rtlil.cc:3333:Mux$4
+  found reset state: 2'00 (guessed from mux tree)
+  found ctrl input: \rst
+  found ctrl input: $auto$simple.cc:230:make_patterns_logic$71
+  found ctrl input: $11y
+  found ctrl input: $procmux$13_CMP
+  found ctrl input: $procmux$31_CMP
+  found ctrl input: $procmux$33_CMP
+  found ctrl input: \ready
+  found state code: 2'00
+  found ctrl input: $2y
+  found state code: 2'11
+  found state code: 2'10
+  found ctrl input: \start
+  found state code: 2'01
+  found ctrl output: $procmux$33_CMP
+  found ctrl output: $procmux$31_CMP
+  found ctrl output: $procmux$13_CMP
+  found ctrl output: $11y
+  ctrl inputs: { $2y $auto$simple.cc:230:make_patterns_logic$71 \ready \start \rst }
+  ctrl outputs: { $auto$rtlil.cc:3333:Mux$4 $11y $procmux$13_CMP $procmux$31_CMP $procmux$33_CMP }
+  transition:       2'00 5'-0--0 ->       2'00 6'000001
+  transition:       2'00 5'-1-00 ->       2'00 6'xx0001  <undef next state 2'x>
+  transition:       2'00 5'-1-10 ->       2'01 6'010001
+  transition:       2'00 5'----1 ->       2'00 6'000001
+  transition:       2'10 5'-0--0 ->       2'10 6'100100
+  transition:       2'10 5'01--0 ->       2'10 6'xx0100  <undef next state 2'x>
+  transition:       2'10 5'11--0 ->       2'11 6'110100
+  transition:       2'10 5'----1 ->       2'00 6'000100
+  transition:       2'01 5'-0--0 ->       2'01 6'010010
+  transition:       2'01 5'-1--0 ->       2'10 6'100010
+  transition:       2'01 5'----1 ->       2'00 6'000010
+  transition:       2'11 5'-0--0 ->       2'11 6'111000
+  transition:       2'11 5'-10-0 ->       2'11 6'xx1000  <undef next state 2'x>
+  transition:       2'11 5'-11-0 ->       2'00 6'001000
+  transition:       2'11 5'----1 ->       2'00 6'001000
+
+7. Executing FSM_INFO pass (dumping all available information on FSM cells).
+
+FSM `$fsm$\state$7' from module `fsm_counter':
+-------------------------------------
+
+  Information on FSM $fsm$\state$7 (\state):
+
+  Number of input signals:    5
+  Number of output signals:   6
+  Number of state bits:       2
+
+  Input signals:
+    0: \rst
+    1: \start
+    2: \ready
+    3: $auto$simple.cc:230:make_patterns_logic$71
+    4: $2y
+
+  Output signals:
+    0: $procmux$33_CMP
+    1: $procmux$31_CMP
+    2: $procmux$13_CMP
+    3: $11y
+    4: $auto$rtlil.cc:3333:Mux$4 [0]
+    5: $auto$rtlil.cc:3333:Mux$4 [1]
+
+  State encoding:
+    0:       2'00  <RESET STATE>
+    1:       2'10
+    2:       2'01
+    3:       2'11
+
+  Transition Table (state_in, ctrl_in, state_out, ctrl_out):
+      0:     0 5'-0--0   ->     0 6'000001
+      1:     0 5'-1-00   ->     0 6'xx0001
+      2:     0 5'-1-10   ->     2 6'010001
+      3:     0 5'----1   ->     0 6'000001
+      4:     1 5'-0--0   ->     1 6'100100
+      5:     1 5'01--0   ->     1 6'xx0100
+      6:     1 5'11--0   ->     3 6'110100
+      7:     1 5'----1   ->     0 6'000100
+      8:     2 5'-0--0   ->     2 6'010010
+      9:     2 5'-1--0   ->     1 6'100010
+     10:     2 5'----1   ->     0 6'000010
+     11:     3 5'-0--0   ->     3 6'111000
+     12:     3 5'-10-0   ->     3 6'xx1000
+     13:     3 5'-11-0   ->     0 6'001000
+     14:     3 5'----1   ->     0 6'001000
+
+-------------------------------------
+
+8. Executing JSON backend.

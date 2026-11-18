@@ -74,6 +74,11 @@ class Module:
     elaboration_inputs: list = field(default_factory=list)
     error: str | None = None
     reachable: bool = False
+    # Additive P5a facts. Analysis consumes these normalized IR records only.
+    cells: dict = field(default_factory=dict)
+    nets: dict = field(default_factory=dict)
+    memories: list = field(default_factory=list)
+    connectivity_available: bool = False
 
 
 @dataclass

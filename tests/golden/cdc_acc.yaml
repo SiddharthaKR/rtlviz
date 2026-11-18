@@ -1,0 +1,33 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/cdc_acc.yaml
+# Structural analysis; no reset or initialization guarantee. No clock_groups override.
+module: cdc_acc
+paths:
+  - from: u
+    to: y
+    kind: unknown
+    reason: CDC
+    recurrent: true
+    structural_delays: null
+    delays: null
+    first_influence: null  # no combined clock claim
+    history: unbounded
+    acyclic_delays: []
+    enables: [en]
+    domains: [{source: clk_a, edge: pos}, {source: clk_b, edge: pos}]
+    blackboxes: []
+    fsm_gated: false
+    segments:
+      - domain: {source: clk_a, edge: pos}
+        first_influence: 1
+        delays: null
+        enables: [en]
+        recurrent: true
+      - domain: {source: clk_b, edge: pos}
+        first_influence: 1
+        delays: [1]
+        enables: []
+        recurrent: false
+    label: "CDC | clk_a ≥1⟲ en, clk_b 1"
+outputs:
+  y: {alignment: not_applicable, reason: unmodeled_routes}

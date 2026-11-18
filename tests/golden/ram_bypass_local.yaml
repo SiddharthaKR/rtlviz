@@ -1,0 +1,15 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/ram_bypass_local.yaml
+module: ram_bypass_local
+local_constant:
+  full_and_standalone:
+    kind: exact
+    delays: [1]
+    modeled_delays: [1]
+    unmodeled_routes: []
+  retained_route_fixture:
+    excluded_routes:
+      - via: memory
+        element: ram
+        contradiction: [{net: USE_RAM, value: "1"}]
+        evidence_contains: ["USE_RAM", "1'b0", "ram_bypass_local.sv:"]

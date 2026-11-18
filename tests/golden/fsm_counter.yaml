@@ -3,10 +3,10 @@ module: fsm_counter
 fsm:
   reset_state: IDLE
   states:
-    IDLE:     {dwell: waits, on: start}
-    LOAD:     {dwell: 1}
-    CALC:     {dwell: 10, inferred: true}
-    WAIT_RDY: {dwell: waits, on: ready}
+    IDLE:     {dwell: waits, "on": start}
+    LOAD:     {dwell: 1, classification: exact, inferred: false}
+    CALC:     {dwell: 10, classification: counter-inferred, inferred: true}
+    WAIT_RDY: {dwell: waits, "on": ready}
   timing:
     - {from: start, to: done, clocks: "12 + w", w: "clocks waiting for ready"}
   outputs:

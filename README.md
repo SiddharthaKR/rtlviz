@@ -44,5 +44,6 @@ the post-fix Phase 1 suite recorded 22 passing tests. Phase 2 (IR and Markdown
 inventory pages, `rtlviz gen`) is accepted: 59 tests pass in WSL, and the PID and
 two_stage review pages are in `docs/verification/phase2/`. Phase 3 (zero-config
 `rtlviz gen <file-or-dir>`, workspace index) and Phase 4 (VS Code extension shell in
-`extension/`; manual VS Code acceptance pending) are accepted: 90 tests pass in WSL.
+`extension/`; manual VS Code acceptance pending), Phase 5a (timing analysis, `rtlviz analyze`)
+and Phase 13 (FSM extraction, `rtlviz fsm`, `gen --fsm`) are accepted: 164 tests pass in WSL.
 See [the current progress report](docs/progress-report.md).

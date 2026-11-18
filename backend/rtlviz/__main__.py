@@ -19,7 +19,7 @@ class JsonArgumentParser(argparse.ArgumentParser):
 def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
-    for command in ('elaborate', 'gen'):
+    for command in ('elaborate', 'gen', 'analyze', 'fsm'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -33,7 +33,11 @@ def main() -> int:
         cli.add_argument('-D', '--define', action='append', default=[])
         cli.add_argument('-G', '--param', action='append', default=[])
         cli.add_argument('--xilinx', action='store_true')
+        if command == 'analyze':
+            cli.add_argument('--module')
+            cli.add_argument('--analysis-timeout', type=float, default=5.0)
         if command == 'gen':
+            cli.add_argument('--fsm', action='store_true', help='Add dedicated FSM analysis to module pages')
             cli.add_argument('--out', type=Path)
             cli.add_argument('--module')
             cli.add_argument('--cursor', help='preferred top at file:line')
@@ -63,7 +67,7 @@ def main() -> int:
                 raise ConfigError('max diagram nodes must be positive')
             config['maxDiagramNodes'] = args.max_diagram_nodes
         files = args.files or (resolve_files(config_path, config.get('files', [])) if config_path else [])
-        top = (args.top or (args.module or config.get('working_top') if args.command == 'gen' else None)
+        top = (args.top or (args.module or config.get('working_top') if args.command in {'gen', 'analyze'} else None)
                or config.get('top'))
         if args.command == 'elaborate' and (not files or not top):
             raise ConfigError('elaborate requires files and top (CLI arguments or config)')
@@ -147,7 +151,7 @@ def main() -> int:
             config['output_dir'] = str(out.resolve())
             config['timeout'] = options['timeout']
             response, failure = generate(files, top=top, out_dir=out, scope=scope,
-                                         config_snapshot=config, top_selection=selection,
+                                         config_snapshot=config, top_selection=selection, include_fsm=args.fsm,
                                          require_fresh=args.require_fresh, **options)
             response.update(top_selection=selection, unresolved_modules=missing,
                             generated_stubs=generated_stubs,
@@ -156,7 +160,30 @@ def main() -> int:
                 print(str(failure), file=sys.stderr)
             print(json.dumps(response))
             return 1 if response['status'] == 'error' else 0
+        if args.command == 'analyze':
+            if config.get('analysis_budgets'):
+                raise ConfigError('detailed analysis_budgets are unavailable in v1; use --analysis-timeout')
+            if args.module:
+                top = args.module
+                options['params'] = {**{k: str(v) for k, v in config.get('standalone_params', {}).items()}, **params}
         result = elaborate(files, top=top, **options)
+        if args.command == 'analyze':
+            from .loader import load_design
+            from .analysis.register_depth import Analyzer
+            scope = 'standalone' if args.module or config.get('scope_mode') == 'standalone' else 'full'
+            design = load_design(result, top=top, scope=scope)
+            analysis = Analyzer(design, timeout=args.analysis_timeout).analyze(args.module or top)
+            print(json.dumps(dict(status='ok', analysis=analysis, frontend=result.frontend,
+                                  requested_frontend=result.requested_frontend,
+                                  fallback_reason=result.fallback_reason,
+                                  split_results=result.split_results)))
+            return 0
+        if args.command == 'fsm':
+            from .fsm import analyze_fsm
+            report = analyze_fsm(result, work_dir=args.cache_dir / 'fsm',
+                                 yosys=args.yosys, timeout=options['timeout'])
+            print(json.dumps(report))
+            return 0
         print(json.dumps(dict(status='ok', netlist=str(result.netlist),
                               based_on_revision=result.revision, cache_hit=result.cache_hit,
                               frontend=result.frontend, requested_frontend=result.requested_frontend,
@@ -164,9 +191,12 @@ def main() -> int:
                               split_results=result.split_results,
                               config_snapshot=config, log=str(result.log))))
         return 0
-    except (FrontendError, OSError, ValueError) as exc:
+    except (FrontendError, OSError, ValueError, KeyError) as exc:
         print(str(exc), file=sys.stderr)
-        print(json.dumps(dict(status='error', stage='config' if isinstance(exc, ConfigError) else 'yosys',
+        stage = ('config' if isinstance(exc, ConfigError) else
+                 'analysis' if getattr(locals().get('args'), 'command', None) == 'analyze' and not isinstance(exc, FrontendError)
+                 else 'yosys')
+        print(json.dumps(dict(status='error', stage=stage,
                               message=str(exc), frontend=getattr(exc, 'frontend', None),
                               fallback_reason=getattr(exc, 'fallback_reason', None))))
         return 1

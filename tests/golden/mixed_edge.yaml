@@ -1,0 +1,33 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/mixed_edge.yaml
+module: mixed_edge
+paths:
+  - from: u
+    to: y
+    kind: unknown
+    reason: CDC
+    recurrent: false
+    structural_delays: [2]
+    delays: null  # overall timing withheld for CDC
+    modeled_delays: []
+    unmodeled_routes:
+      - {via: cdc, element: "clk:pos→clk:neg", entry_depth: 1, reason: "different active capture edges"}
+    reasons: [cdc]
+    first_influence: null
+    domains: [{source: clk, edge: pos}, {source: clk, edge: neg}]
+    blackboxes: []
+    enables: []
+    fsm_gated: false
+    assumptions: []
+    segments:
+      - domain: {source: clk, edge: pos}
+        first_influence: 1
+        delays: [1]
+        enables: []
+        recurrent: false
+      - domain: {source: clk, edge: neg}
+        first_influence: 1
+        delays: [1]
+        enables: []
+        recurrent: false
+    combined_clock_claim: false

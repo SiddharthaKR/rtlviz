@@ -104,6 +104,20 @@ def render_module(design, key, module, pages, out):
     link = lambda src: source_link(src, out, changed, based)
     notes.append('Source: ' + link(module.get('src')))
     parts = {'status': '\n\n'.join(notes)}
+    if 'fsm_analysis' in design:
+        from .fsm import render_fsm
+        fsm_result = design['fsm_analysis'].get('modules', {}).get(key, {})
+        parts['fsm'] = render_fsm(fsm_result)
+        for machine in fsm_result.get('machines', []):
+            from .loader import parse_source
+            src = parse_source(machine.get('source'))
+            if src:
+                parts['fsm'] += '\n\nFSM source: ' + source_link(vars(src), out, changed, based)
+        parts['status'] = parts['status'].replace('FSM and register maps are unavailable in Phase 2.',
+            'register maps are unavailable in v1. Optional FSM facts follow below.')
+    elif any(path.exists() and b'<!-- GEN:BEGIN fsm -->' in path.read_bytes()
+             for path in (Path(pages[key]), out / '.retired' / Path(pages[key]).name)):
+        parts['fsm'] = ''  # A later generation without --fsm must not retain old facts.
     if based is not None:
         parts['ports'] = '## Ports\n\n' + table(
             ['Name', 'Direction', 'Width', 'Signed', 'Source'],

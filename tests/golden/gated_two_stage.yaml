@@ -1,0 +1,12 @@
+# PLAN 8.3 v1 / Decisions 3-5: unindexed terms cannot contradict across stages.
+module: gated_two_stage
+paths:
+  - from: u
+    to: y
+    structural_delays: [2]
+    delays: [2]
+    kind: exact
+    enables: []
+    gates: [select]
+    gated: true
+    condition_timing_label: "condition timing not analyzed"

@@ -136,14 +136,15 @@ def failed_design(previous, *, top, request, error):
 
 
 def generate(files, *, top, out_dir, scope='full', config_snapshot=None,
-             require_fresh=False, top_selection=None, **options):
+             require_fresh=False, top_selection=None, include_fsm=False, **options):
     with publication_lock(Path(out_dir).resolve()):
         return _generate(files, top=top, out_dir=out_dir, scope=scope,
                          config_snapshot=config_snapshot, require_fresh=require_fresh,
-                         top_selection=top_selection, **options)
+                         top_selection=top_selection, include_fsm=include_fsm, **options)
 
 
-def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None, **options):
+def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None,
+              include_fsm=False, **options):
     out = Path(out_dir).resolve()
     previous = None
     saved = out / 'design_ir.json'
@@ -163,12 +164,21 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
             cached = None
     failure = None
     try:
-        if reusable_inventory(cached, request, environment, headers):
+        # A cached inventory without FSM facts cannot serve an --fsm request.
+        if reusable_inventory(cached, request, environment, headers) and (
+                not include_fsm or cached.get('fsm_analysis')):
             design = deepcopy(cached)
+            if not include_fsm:
+                design.pop('fsm_analysis', None)
             design['config_snapshot'] = config_snapshot or {}
             return publish_inventory(design, out, top, top_selection, options, None, require_fresh)
         result = elaborate(files, top=top, **options)
         design = load_design(result, top=top, scope=scope).to_dict()
+        if include_fsm:
+            from .fsm import analyze_fsm
+            design['fsm_analysis'] = analyze_fsm(result,
+                work_dir=Path(options.get('cache_dir', '.rtlviz/cache')) / 'fsm',
+                yosys=options.get('yosys', 'yosys'), timeout=options.get('timeout', 60))
         metadata_file = result.netlist.with_suffix('.metadata.json')
         metadata = json.loads(metadata_file.read_text()) if metadata_file.exists() else {}
         dependencies = set(metadata.get('dependencies', {}))

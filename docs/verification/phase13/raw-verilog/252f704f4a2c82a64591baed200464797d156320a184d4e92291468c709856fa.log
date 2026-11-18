@@ -1,0 +1,74 @@
+
+-- Executing script file `/tmp/p13cap-verilog/rtlviz-i2xbyw71/script.ys' --
+
+1. Executing Verilog-2005 frontend: /mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv
+Parsing SystemVerilog input from `/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv' to AST representation.
+Generating RTLIL representation for module `\fsm_counter'.
+Successfully finished Verilog frontend.
+
+2. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1. Analyzing design hierarchy..
+Top module:  \fsm_counter
+
+2.2. Analyzing design hierarchy..
+Top module:  \fsm_counter
+Removed 0 unused modules.
+
+3. Executing PROC pass (convert processes to netlists).
+
+3.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+3.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Removed 1 dead cases from process $/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1 in module fsm_counter.
+Marked 3 switch rules as full_case in process $/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1 in module fsm_counter.
+Removed a total of 1 dead cases.
+
+3.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 0 redundant assignments.
+Promoted 0 assignments to connections.
+
+3.4. Executing PROC_INIT pass (extract init attributes).
+
+3.5. Executing PROC_ARST pass (detect async resets in processes).
+
+3.6. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+<suppressed ~5 debug messages>
+
+3.7. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\fsm_counter.$/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1'.
+     1/2: $0\cnt[3:0]
+     2/2: $0\state[1:0]
+
+3.8. Executing PROC_DLATCH pass (convert process syncs to latches).
+
+3.9. Executing PROC_DFF pass (convert process syncs to FFs).
+Creating register for signal `\fsm_counter.\state' using process `\fsm_counter.$/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1'.
+  created $dff cell `$procdff$31' with positive edge clock.
+Creating register for signal `\fsm_counter.\cnt' using process `\fsm_counter.$/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1'.
+  created $dff cell `$procdff$32' with positive edge clock.
+
+3.10. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+3.11. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 5 empty switches in `\fsm_counter.$/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1'.
+Removing empty process `fsm_counter.$/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv:8$proc$1'.
+Cleaned up 5 empty switches.
+
+3.12. Executing OPT_EXPR pass (perform const folding).
+Optimizing module fsm_counter.
+<suppressed ~2 debug messages>
+
+4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \fsm_counter..
+Removed 0 unused cells and 9 unused wires.
+<suppressed ~1 debug messages>
+
+5. Executing OPT_DFF pass (perform DFF optimizations).
+Adding SRST signal on $procdff$31 ($dff) from module fsm_counter (D = $procmux$18_Y, Q = \state, rval = 2'00).
+Adding EN signal on $auto$ff.cc:337:slice$33 ($sdff) from module fsm_counter (D = $procmux$18_Y, Q = \state).
+Adding EN signal on $procdff$32 ($dff) from module fsm_counter (D = $procmux$10_Y, Q = \cnt).
+
+6. Executing JSON backend.

@@ -1,0 +1,15 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/two_filters_standalone.yaml
+module: filter
+checks:
+  - select: {mode: standalone, module: filter}
+    expected:
+      params: {W: 4}
+      port_widths: {u: 4, y: 4}
+      label: "standalone (defaults)"
+  - select: {mode: standalone, module: filter, params: {W: 16}}
+    expected:
+      params: {W: 16}
+      port_widths: {u: 16, y: 16}
+      label: "standalone"
+      disclose_explicit_params: true

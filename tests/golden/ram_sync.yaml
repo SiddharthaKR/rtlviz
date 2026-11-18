@@ -1,0 +1,22 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/ram_sync.yaml
+module: ram_sync
+params: {AW: 4, DW: 8}
+memories:
+  mem:
+    depth: 16
+    width: 8
+    required_port_facts: [kind, clock, edge, enable, async, transparency, collision, reset_init]
+    write_to_read: not_modeled
+paths:
+  - from: raddr
+    to: rdata_q
+    kind: conditional
+    delays: [2]
+    enables: [ren]
+    domains: [{source: clk, edge: pos}]
+  - from: wdata
+    to: rdata_q
+    kind: unavailable
+    delays: null
+    reason: "memory write-to-read requires address, enable and collision modeling"

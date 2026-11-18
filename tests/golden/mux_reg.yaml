@@ -1,0 +1,33 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/mux_reg.yaml
+# Timing assumes reset is deasserted (this module has no reset).
+module: mux_reg
+paths:
+  - from: u
+    to: q
+    delays: [1]
+    kind: exact
+    enables: []
+    domains: [{source: clk, edge: pos}]
+    gates: [select]
+    condition_timing_label: "condition timing not analyzed"
+    gated: true
+  - from: v
+    to: q
+    delays: [1]
+    kind: exact
+    enables: []
+    domains: [{source: clk, edge: pos}]
+    gates: [select]
+    condition_timing_label: "condition timing not analyzed"
+    gated: true
+  - from: select
+    to: q
+    delays: [1]
+    kind: exact
+    enables: []
+    domains: [{source: clk, edge: pos}]
+    conditions: []
+    gated: false
+outputs:
+  q: {alignment: aligned}

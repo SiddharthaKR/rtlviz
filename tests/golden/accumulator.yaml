@@ -1,0 +1,17 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/accumulator.yaml
+# assumes rst=0; zero state established by synchronous reset
+module: accumulator
+paths:
+  - from: u
+    to: acc
+    structural_delays: null
+    delays: null
+    kind: recurrent
+    first_influence: 1
+    history: unbounded
+    acyclic_delays: []
+    enables: []
+    domains: [{source: clk, edge: pos}]
+outputs:
+  acc: {alignment: not_applicable, reason: recurrent}

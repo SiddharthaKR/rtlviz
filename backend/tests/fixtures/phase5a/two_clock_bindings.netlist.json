@@ -1,0 +1,339 @@
+{
+  "creator": "Yosys 0.70+336 (git sha1 8f3cc3d0c, Release, Clang /usr/bin/clang++ 21.1.8)",
+  "modules": {
+    "clock_pair$two_clock_bindings.inst_a": {
+      "attributes": {
+        "src": "examples/tiny/two_clock_bindings.sv:1.8"
+      },
+      "ports": {
+        "y": {
+          "direction": "output",
+          "bits": [ 2 ]
+        },
+        "u": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "clk1": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "clk2": {
+          "direction": "input",
+          "bits": [ 5 ]
+        }
+      },
+      "cells": {
+        "$driver$a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "examples/tiny/two_clock_bindings.sv:6.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 4 ],
+            "D": [ 3 ],
+            "Q": [ 6 ]
+          }
+        },
+        "$driver$y": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "examples/tiny/two_clock_bindings.sv:7.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 5 ],
+            "D": [ 6 ],
+            "Q": [ 2 ]
+          }
+        }
+      },
+      "netnames": {
+        "a": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "hdlname": "a",
+            "src": "examples/tiny/two_clock_bindings.sv:5.9"
+          }
+        },
+        "clk1": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "hdlname": "clk1",
+            "src": "examples/tiny/two_clock_bindings.sv:2.15"
+          }
+        },
+        "clk2": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "hdlname": "clk2",
+            "src": "examples/tiny/two_clock_bindings.sv:2.21"
+          }
+        },
+        "u": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "u",
+            "src": "examples/tiny/two_clock_bindings.sv:2.27"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "y",
+            "src": "examples/tiny/two_clock_bindings.sv:3.16"
+          }
+        }
+      }
+    },
+    "clock_pair$two_clock_bindings.inst_b": {
+      "attributes": {
+        "src": "examples/tiny/two_clock_bindings.sv:1.8"
+      },
+      "ports": {
+        "y": {
+          "direction": "output",
+          "bits": [ 2 ]
+        },
+        "u": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "clk1": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "clk2": {
+          "direction": "input",
+          "bits": [ 5 ]
+        }
+      },
+      "cells": {
+        "$driver$a": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "examples/tiny/two_clock_bindings.sv:6.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 4 ],
+            "D": [ 3 ],
+            "Q": [ 6 ]
+          }
+        },
+        "$driver$y": {
+          "hide_name": 1,
+          "type": "$dff",
+          "parameters": {
+            "CLK_POLARITY": "00000000000000000000000000000001",
+            "WIDTH": "00000000000000000000000000000001"
+          },
+          "attributes": {
+            "src": "examples/tiny/two_clock_bindings.sv:7.3"
+          },
+          "port_directions": {
+            "CLK": "input",
+            "D": "input",
+            "Q": "output"
+          },
+          "connections": {
+            "CLK": [ 5 ],
+            "D": [ 6 ],
+            "Q": [ 2 ]
+          }
+        }
+      },
+      "netnames": {
+        "a": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "hdlname": "a",
+            "src": "examples/tiny/two_clock_bindings.sv:5.9"
+          }
+        },
+        "clk1": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "hdlname": "clk1",
+            "src": "examples/tiny/two_clock_bindings.sv:2.15"
+          }
+        },
+        "clk2": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "hdlname": "clk2",
+            "src": "examples/tiny/two_clock_bindings.sv:2.21"
+          }
+        },
+        "u": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "u",
+            "src": "examples/tiny/two_clock_bindings.sv:2.27"
+          }
+        },
+        "y": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "y",
+            "src": "examples/tiny/two_clock_bindings.sv:3.16"
+          }
+        }
+      }
+    },
+    "two_clock_bindings": {
+      "attributes": {
+        "top": "00000000000000000000000000000001",
+        "src": "examples/tiny/two_clock_bindings.sv:10.8"
+      },
+      "ports": {
+        "clk_a": {
+          "direction": "input",
+          "bits": [ 2 ]
+        },
+        "clk_b": {
+          "direction": "input",
+          "bits": [ 3 ]
+        },
+        "u": {
+          "direction": "input",
+          "bits": [ 4 ]
+        },
+        "y_a": {
+          "direction": "output",
+          "bits": [ 5 ]
+        },
+        "y_b": {
+          "direction": "output",
+          "bits": [ 6 ]
+        }
+      },
+      "cells": {
+        "inst_a": {
+          "hide_name": 0,
+          "type": "clock_pair$two_clock_bindings.inst_a",
+          "parameters": {
+          },
+          "attributes": {
+            "hdlname": "inst_a",
+            "src": "examples/tiny/two_clock_bindings.sv:14.14"
+          },
+          "port_directions": {
+            "clk1": "input",
+            "clk2": "input",
+            "u": "input",
+            "y": "output"
+          },
+          "connections": {
+            "clk1": [ 2 ],
+            "clk2": [ 2 ],
+            "u": [ 4 ],
+            "y": [ 5 ]
+          }
+        },
+        "inst_b": {
+          "hide_name": 0,
+          "type": "clock_pair$two_clock_bindings.inst_b",
+          "parameters": {
+          },
+          "attributes": {
+            "hdlname": "inst_b",
+            "src": "examples/tiny/two_clock_bindings.sv:15.14"
+          },
+          "port_directions": {
+            "clk1": "input",
+            "clk2": "input",
+            "u": "input",
+            "y": "output"
+          },
+          "connections": {
+            "clk1": [ 2 ],
+            "clk2": [ 3 ],
+            "u": [ 4 ],
+            "y": [ 6 ]
+          }
+        }
+      },
+      "netnames": {
+        "clk_a": {
+          "hide_name": 0,
+          "bits": [ 2 ],
+          "attributes": {
+            "hdlname": "clk_a",
+            "src": "examples/tiny/two_clock_bindings.sv:11.15"
+          }
+        },
+        "clk_b": {
+          "hide_name": 0,
+          "bits": [ 3 ],
+          "attributes": {
+            "hdlname": "clk_b",
+            "src": "examples/tiny/two_clock_bindings.sv:11.22"
+          }
+        },
+        "u": {
+          "hide_name": 0,
+          "bits": [ 4 ],
+          "attributes": {
+            "hdlname": "u",
+            "src": "examples/tiny/two_clock_bindings.sv:11.29"
+          }
+        },
+        "y_a": {
+          "hide_name": 0,
+          "bits": [ 5 ],
+          "attributes": {
+            "hdlname": "y_a",
+            "src": "examples/tiny/two_clock_bindings.sv:12.15"
+          }
+        },
+        "y_b": {
+          "hide_name": 0,
+          "bits": [ 6 ],
+          "attributes": {
+            "hdlname": "y_b",
+            "src": "examples/tiny/two_clock_bindings.sv:12.20"
+          }
+        }
+      }
+    }
+  }
+}

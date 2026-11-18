@@ -10,7 +10,10 @@ WSL, runs all checks there, and commits accepted phases.
 Phase 3 (zero-config + workspace index) and Phase 4 (VS Code extension shell)
 are accepted 2026-11-19: 90 passed in primary WSL; extension compiles with 15 mocha
 tests passing. Phase 4's VS Code WSL acceptance is manual (extension/MANUAL-ACCEPTANCE.md).
-In progress (Codex, parallel worktrees): P5a timing analysis, P13 FSM extraction.
+P5a (graph/SCC/delay-set timing, `rtlviz analyze`) and P13 (FSM extraction and timing,
+`rtlviz fsm`, `gen --fsm`) are accepted 2026-11-19: 164 passed in primary WSL. Codex hit
+its usage limit during the last review rounds; the reviewer finished the final P5a gate-naming
+fix and P13 diagram wiring. Remaining v1: P5b (cone partition + Mermaid diagrams), P7 (path queries).
 P3 reviewer round 2: **85 passed, 1 skipped (PyRPL)** on the preceding tree;
 the reviewer confirmed all three no-config acceptance commands succeed.
 Current changes distinguish full design tops from standalone child selections

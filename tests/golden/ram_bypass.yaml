@@ -1,0 +1,26 @@
+# Derived verbatim from PLAN.md section 13.5 (v1); semantics in sections 8.1-8.8.
+# tests/golden/ram_bypass.yaml
+module: ram_bypass
+paths:
+  - from: u
+    to: y
+    kind: unavailable
+    reasons: [memory]
+    delays: null
+    first_influence: null
+    modeled_delays: [1]
+    acyclic_delays: [1]
+    modeled_gates: [use_ram]
+    condition_timing_label: "condition timing not analyzed"
+    unmodeled_routes:
+      - via: memory
+        element: ram
+        entry_depth: 0
+        reason: "write-to-read not modeled"
+    overall_clock_claim: false
+    required_text: ["timing withheld: memory route via ram", "modeled: bypass 1 clk"]
+outputs:
+  y:
+    alignment: not_applicable
+    reason: unmodeled_routes
+    marker: "timing incomplete"

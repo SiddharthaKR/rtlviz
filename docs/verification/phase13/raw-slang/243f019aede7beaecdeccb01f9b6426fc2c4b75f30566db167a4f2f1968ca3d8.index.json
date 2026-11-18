@@ -1,0 +1,52 @@
+{
+  "dependencies": {
+    "/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv": "2c9d8b95293abe6c5eb33ea3a948de053e135d8c10f046503b218c26886d8dc3"
+  },
+  "fallback_reason": null,
+  "frontend": "slang",
+  "module_parameters": {
+    "fsm_counter": {
+      "default_timescale": "1ns/1ps",
+      "ports": {
+        "clk": {
+          "signed": false
+        },
+        "done": {
+          "signed": false
+        },
+        "ready": {
+          "signed": false
+        },
+        "rst": {
+          "signed": false
+        },
+        "start": {
+          "signed": false
+        }
+      },
+      "source": "pyslang elaboration provenance",
+      "values": {}
+    }
+  },
+  "recipe": {
+    "analyzer": "0.1.1",
+    "defines": {},
+    "files": [
+      "/mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p13/examples/tiny/fsm_counter.sv"
+    ],
+    "frontend": "slang",
+    "include_dirs": [],
+    "keep_portwidths": false,
+    "libraries": [],
+    "parameter_inventory": "fa9a29e3f177c8b84704a85afdaab383bdab35309634e7a4413e2e2ed03b73f2",
+    "params": {},
+    "requested_frontend": "slang",
+    "script": "b09b2b83cf875f0c63f2988a52c518d36d4f7bec5ec850bcede802de90c50e13",
+    "slang": "277d56e8d32da972b4a3908d644bb6656ce70230990a36203eaa2ab2ee5da575",
+    "top": "fsm_counter",
+    "yosys": "Yosys 0.70+336 (git sha1 8f3cc3d0c, Release, Clang /usr/bin/clang++ 21.1.8)"
+  },
+  "requested_frontend": "slang",
+  "revision": "184dd13fa9f6d3f00115b941fa7ff188901b83f7734f0b7716926667413b336e",
+  "warnings": []
+}

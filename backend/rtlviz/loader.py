@@ -21,13 +21,20 @@ def parse_source(value):
     return None
 
 
-def base_name(name, attributes):
+def base_name(name, attributes, frontend=None):
     if attributes.get('hdlname'):
         return attributes['hdlname'].split()[0]
     if name.startswith('$paramod'):
         parts = name.split('\\')
         if len(parts) > 1:
             return parts[1]
+    if frontend == 'slang':
+        # read_slang names elaborated copies <declaration>$<instance.path>.
+        # This identifies the declaration only; analysis must separately prove
+        # equal parameters and bodies before sharing any facts.
+        match = re.match(r'^(.+)\$[^$]+\.[^$]+$', name)
+        if match:
+            return match[1]
     return name
 
 
@@ -35,7 +42,7 @@ def load_modules(raw, *, frontend, revision, requested_frontend=None):
     modules = {}
     for key, spec in raw.items():
         attributes = spec.get('attributes', {})
-        module = Module(key, base_name(key, attributes),
+        module = Module(key, base_name(key, attributes, frontend),
                         src=parse_source(attributes.get('src')),
                         blackbox=bool(integer(attributes.get('blackbox'))),
                         frontend=frontend, based_on_revision=revision,
@@ -70,6 +77,20 @@ def load_modules(raw, *, frontend, revision, requested_frontend=None):
         if attributes.get('rtlviz_unknown_interface'):
             module.parameter_source = 'unavailable'
             module.warnings.append('Missing module: port widths and directions unknown; no interface declarations available')
+        from .memory import load_memories
+        module.nets = {name: dict(bits=list(net['bits']),
+                                 signed=bool(integer(net['signed'])) if 'signed' in net else None,
+                                 offset=net.get('offset', 0), upto=net.get('upto', 0),
+                                 src=parse_source(net.get('attributes', {}).get('src')))
+                       for name, net in spec.get('netnames', {}).items()}
+        module.cells = {name: dict(type=cell['type'],
+                                  parameters=dict(cell.get('parameters', {})),
+                                  connections={p: list(b) for p, b in cell.get('connections', {}).items()},
+                                  directions=dict(cell.get('port_directions', {})),
+                                  src=parse_source(cell.get('attributes', {}).get('src')))
+                        for name, cell in sorted(spec.get('cells', {}).items())}
+        module.memories = load_memories(module.cells, spec.get('memories', {}))
+        module.connectivity_available = True
         for name, cell in sorted(spec.get('cells', {}).items()):
             target = cell['type']
             if target not in raw:

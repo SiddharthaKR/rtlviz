@@ -491,6 +491,8 @@ VS Code WSL acceptance in extension/MANUAL-ACCEPTANCE.md needs a human. See docs
 
 ### Phase 5a / 5b: Timing analysis and block diagrams [v1]
 
+Current status: P5a accepted 2026-11-19 (delegated reviewer); see docs/phase-5a-progress.md. P5b pending.
+
 P5a implements graph, SCC, delay-set DP, supported memory timing and shared symbolic-clock summaries. P5b adds grouping and rendering after P4.
 
 - `graph.py`: word-level DiGraph per module; nodes = ports, cells, child instances; edges = nets with width and signedness.
@@ -567,6 +569,8 @@ P5a implements graph, SCC, delay-set DP, supported memory timing and shared symb
 - **Accept [v2]:** an injected width mismatch and an undeclared signal in a test testbench are reported with the correct file:line and context.
 
 ### Phase 13: FSM extraction and timing
+
+Current status: accepted 2026-11-19 (delegated reviewer); see docs/phase-13-progress.md.
 
 - Run Yosys FSM passes on a **separate copy** of the design (`opt; fsm_detect; fsm_extract; fsm_info`, or `fsm_export` to KISS2). Never run them on the netlist used by other analyses.
 - Parse states, encodings, reset state, and transitions with their conditions.
