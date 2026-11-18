@@ -7,7 +7,16 @@ accepted (2026-11-18) by the delegated reviewer; see the reviewer verdict at the
 end of [phase-2-progress.md](phase-2-progress.md). Workflow: Codex edits the
 Windows working copy (its sandbox cannot run WSL); the reviewer syncs to primary
 WSL, runs all checks there, and commits accepted phases.
-Phase 3 has not started.
+Phase 3 (zero-config + workspace index) and Phase 4 (VS Code extension shell)
+are accepted 2026-11-19: 90 passed in primary WSL; extension compiles with 15 mocha
+tests passing. Phase 4's VS Code WSL acceptance is manual (extension/MANUAL-ACCEPTANCE.md).
+In progress (Codex, parallel worktrees): P5a timing analysis, P13 FSM extraction.
+P3 reviewer round 2: **85 passed, 1 skipped (PyRPL)** on the preceding tree;
+the reviewer confirmed all three no-config acceptance commands succeed.
+Current changes distinguish full design tops from standalone child selections
+using workspace parentage, with JSON/IR/page assertions. They await rerun.
+No Python/Yosys/WSL tests ran locally.
+P5a has not started.
 
 Latest reviewer follow-up: the preceding primary WSL tree ran with **56 passed,
 0 skipped**; PID and two_stage inventory facts/source links were reviewed and

@@ -1,0 +1,51 @@
+{
+  "name": "rtlviz",
+  "displayName": "rtlviz",
+  "description": "Architecture pages for Verilog and SystemVerilog via the rtlviz Python CLI.",
+  "version": "0.1.0",
+  "publisher": "rtlviz",
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.96.0" },
+  "extensionKind": ["workspace"],
+  "main": "./out/src/extension.js",
+  "activationEvents": ["onLanguage:verilog", "onLanguage:systemverilog", "onLanguage:markdown"],
+  "categories": ["Other"],
+  "scripts": {
+    "copy-mermaid": "node scripts/copy-mermaid.cjs",
+    "compile": "npm run copy-mermaid && tsc -p .",
+    "test": "npm run compile && mocha \"out/test/**/*.test.js\"",
+    "vscode:prepublish": "npm run compile"
+  },
+  "contributes": {
+    "languages": [
+      { "id": "verilog", "extensions": [".v", ".vh"], "aliases": ["Verilog"] },
+      { "id": "systemverilog", "extensions": [".sv", ".svh"], "aliases": ["SystemVerilog"] }
+    ],
+    "commands": [
+      { "command": "rtlviz.showArchitecture", "title": "rtlviz: Show Architecture" },
+      { "command": "rtlviz.generateAll", "title": "rtlviz: Generate All" },
+      { "command": "rtlviz.openIndex", "title": "rtlviz: Open Index" },
+      { "command": "rtlviz.showOutput", "title": "rtlviz: Show Output" }
+    ],
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": ["./media/mermaid.min.js", "./media/preview.js"],
+    "configuration": {
+      "title": "rtlviz",
+      "properties": {
+        "rtlviz.pythonPath": { "type": "string", "default": "python", "scope": "resource", "description": "Python interpreter with rtlviz installed (in the remote workspace)." },
+        "rtlviz.yosysPath": { "type": "string", "default": "yosys", "scope": "resource", "description": "Yosys executable path in the remote workspace." },
+        "rtlviz.outputDir": { "type": "string", "default": "docs/rtlviz", "scope": "resource", "description": "Generated pages directory, relative to the workspace root or absolute." },
+        "rtlviz.autoGenerateOnSave": { "type": "boolean", "default": true, "scope": "resource", "description": "Regenerate the selected architecture on RTL/include/config saves (500 ms debounce)." },
+        "rtlviz.maxDiagramNodes": { "type": "integer", "minimum": 1, "default": 30, "scope": "resource", "description": "Diagram node limit passed to the Python renderer." }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/mocha": "10.0.10",
+    "@types/node": "22.10.2",
+    "@types/vscode": "1.96.0",
+    "mermaid": "10.9.3",
+    "mocha": "11.0.1",
+    "typescript": "5.7.3"
+  }
+}

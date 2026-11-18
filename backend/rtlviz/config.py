@@ -2,6 +2,8 @@
 
 from pathlib import Path
 import glob
+import math
+import re
 
 import yaml
 
@@ -24,6 +26,25 @@ class ConfigError(ValueError):
     pass
 
 
+DEFERRED = {'regmap', 'port_qformats', 'analysis_budgets', 'clock_groups',
+            'clocks', 'scope_mode', 'boundary_root'}
+
+
+def unavailable_features(values):
+    keys = sorted(DEFERRED.intersection(values))
+    if isinstance(values.get('working_top'), str) and '.' in values['working_top']:
+        keys.append('inherited working_top')
+    return [f'{key}: unavailable in v1' for key in keys]
+
+
+def effective_config(values):
+    """Normalize defaults without assigning run/presentation inputs to identity."""
+    return {**dict(frontend='auto', files=[], include_dirs=[], defines={}, params={},
+                  standalone_params={}, stubs=[], blackbox_primitives=None, split_modules={},
+                  timeout=60, display_depth=1, maxDiagramNodes=30, blocks={},
+                  output_dir='docs/rtlviz'), **values}
+
+
 def load_config(path: Path) -> dict:
     try:
         values = yaml.safe_load(path.read_text()) or {}
@@ -33,7 +54,10 @@ def load_config(path: Path) -> dict:
         raise ConfigError(f'{path}: config must be a mapping')
     unknown = set(values) - CATEGORIES.keys()
     if unknown:
-        raise ConfigError(f'{path}: unknown config keys: {", ".join(map(str, sorted(unknown, key=str)))}')
+        # PyYAML marks identify the actual key instead of an unlocated message.
+        document = yaml.compose(path.read_text())
+        key = next(k for k, _ in document.value if k.value in unknown)
+        raise ConfigError(f'{path}:{key.start_mark.line + 1}: unknown config keys: {", ".join(map(str, sorted(unknown, key=str)))}')
     values.setdefault('frontend', 'auto')
     if values['frontend'] not in ('auto', 'slang', 'verilog'):
         raise ConfigError(f'{path}: frontend must be auto, slang, or verilog')
@@ -41,7 +65,8 @@ def load_config(path: Path) -> dict:
     if 'top' in values and not isinstance(values['top'], str):
         raise ConfigError(f'{path}: top must be a module name')
     if 'timeout' in values and (isinstance(values['timeout'], bool) or
-                               not isinstance(values['timeout'], (int, float)) or values['timeout'] <= 0):
+                               not isinstance(values['timeout'], (int, float)) or
+                               not math.isfinite(values['timeout']) or values['timeout'] <= 0):
         raise ConfigError(f'{path}: timeout must be a positive number')
     budgets = values.get('analysis_budgets', {})
     if not isinstance(budgets, dict) or set(budgets) - {
@@ -52,12 +77,37 @@ def load_config(path: Path) -> dict:
         if key in values and (not isinstance(values[key], list) or
                               any(not isinstance(p, str) for p in values[key])):
             raise ConfigError(f'{path}: {key} must be a list of paths')
-    for key in ('defines', 'params'):
+    for key in ('defines', 'params', 'standalone_params'):
         if key in values and not isinstance(values[key], dict):
             raise ConfigError(f'{path}: {key} must be a mapping')
+        for name, value in values.get(key, {}).items():
+            if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', name)
+                    or not isinstance(value, (str, int, float, bool))):
+                raise ConfigError(f'{path}: {key} requires identifier keys and scalar values')
+    for key in ('display_depth', 'maxDiagramNodes'):
+        if key in values and (type(values[key]) is not int or values[key] < 1):
+            raise ConfigError(f'{path}: {key} must be a positive integer')
+    for key in ('working_top', 'output_dir'):
+        if key in values and (not isinstance(values[key], str) or not values[key]):
+            raise ConfigError(f'{path}: {key} must be a nonempty string')
+    # Blocks are keyed by presentation group name. No analysis semantics are
+    # attached to these user labels; reject misspelled nested settings.
+    blocks = values.get('blocks', {})
+    if not isinstance(blocks, dict):
+        raise ConfigError(f'{path}: blocks must be a mapping')
+    for name, spec in blocks.items():
+        if (not isinstance(name, str) or not isinstance(spec, dict) or
+                set(spec) - {'label', 'cells'} or
+                ('label' in spec and not isinstance(spec['label'], str)) or
+                ('cells' in spec and (not isinstance(spec['cells'], list) or
+                                     any(not isinstance(c, str) for c in spec['cells'])))):
+            raise ConfigError(f'{path}: blocks entries accept only label and cells')
     if values.get('blackbox_primitives') not in (None, 'xilinx'):
         raise ConfigError(f'{path}: blackbox_primitives must be xilinx')
-    return values
+    unavailable = unavailable_features(values)
+    if unavailable:
+        raise ConfigError(f'{path}: ' + '; '.join(unavailable))
+    return effective_config(values)
 
 
 def validate_splits(splits):

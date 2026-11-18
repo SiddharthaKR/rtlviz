@@ -90,6 +90,21 @@ def test_missing_signedness_is_unknown_and_explicit_values_survive(tmp_path):
         'unsigned': False, 'unknown': None, 'signed': True}
 
 
+def test_stock_verilog_json_omits_unsigned_flag(tmp_path):
+    """Pin observable write_json behavior before interpreting an omitted flag."""
+    rtl = tmp_path / 'signs.v'
+    rtl.write_text('module signs(input [3:0] u, input signed [3:0] s, '
+                   'output [3:0] y); assign y=u+s; endmodule\n')
+    result = elaborate([rtl], top='signs', frontend='verilog', cache_dir=tmp_path / 'cache')
+    raw = json.loads(result.netlist.read_text())['modules']['signs']
+    assert 'signed' not in raw['ports']['u'] and 'signed' not in raw['netnames']['u']
+    assert raw['ports']['s'].get('signed', raw['netnames']['s'].get('signed')) == 1
+    ports = {p['name']: p for p in load_design(result, top='signs').to_dict()['modules']['signs']['ports']}
+    assert ports['u']['signed'] is False and ports['y']['signed'] is False
+    assert ports['s']['signed'] is True
+    assert ports['u']['signed_source'] == 'read_verilog write_json default'
+
+
 def test_split_signedness_comes_from_separate_child(tmp_path):
     parent, child = tmp_path / 'parent.v', tmp_path / 'child.sv'
     parent.write_text('module parent(input [5:0] d, output [5:0] q); child u(d,q); endmodule\n')

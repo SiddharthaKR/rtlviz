@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
+import shutil
 import sys
 
 from .frontend import FrontendError, elaborate
-from .config import ConfigError, load_config, resolve_files
+from .config import ConfigError, effective_config, load_config, resolve_files, unavailable_features
 
 
 class JsonArgumentParser(argparse.ArgumentParser):
@@ -34,26 +36,47 @@ def main() -> int:
         if command == 'gen':
             cli.add_argument('--out', type=Path)
             cli.add_argument('--module')
+            cli.add_argument('--cursor', help='preferred top at file:line')
+            cli.add_argument('--max-diagram-nodes', type=int)
             cli.add_argument('--require-fresh', action='store_true')
             cli.add_argument('--fresh-timeout', type=float)
     try:
         args = parser.parse_args()
-        config_path = args.config or (Path('rtlviz.yaml') if Path('rtlviz.yaml').exists() else None)
-        config = load_config(config_path) if config_path else {}
-        if ((config.get('working_top') and args.command != 'gen') or
-                config.get('scope_mode') == 'subtree' or config.get('clock_groups')):
-            raise ConfigError('working_top/subtree/clock_groups are unavailable in v1')
+        # Discover the project root upward from the target, falling back to the
+        # invocation directory for sibling-folder resolution in a plain workspace.
+        anchor = args.files[0].resolve() if args.files else Path.cwd()
+        anchor = anchor if anchor.is_dir() else anchor.parent
+        root = Path.cwd().resolve()
+        for parent in (anchor, *anchor.parents):
+            if (parent / 'rtlviz.yaml').is_file() or (parent / '.git').exists():
+                root = parent
+                break
+        if args.config:
+            root = args.config.resolve().parent
+        config_path = args.config or (root / 'rtlviz.yaml' if (root / 'rtlviz.yaml').exists() else None)
+        config = load_config(config_path) if config_path else effective_config({})
+        unavailable = unavailable_features(config)
+        if unavailable:
+            raise ConfigError('; '.join(unavailable))
+        if args.command == 'gen' and args.max_diagram_nodes is not None:
+            if args.max_diagram_nodes < 1:
+                raise ConfigError('max diagram nodes must be positive')
+            config['maxDiagramNodes'] = args.max_diagram_nodes
         files = args.files or (resolve_files(config_path, config.get('files', [])) if config_path else [])
         top = (args.top or (args.module or config.get('working_top') if args.command == 'gen' else None)
                or config.get('top'))
-        if not files or not top:
+        if args.command == 'elaborate' and (not files or not top):
             raise ConfigError('elaborate requires files and top (CLI arguments or config)')
         includes = args.include_dir + ([config_path.parent / p for p in config.get('include_dirs', [])] if config_path else [])
         stubs = args.stub + (resolve_files(config_path, config.get('stubs', [])) if config_path else [])
+        includes = list(dict.fromkeys(p.resolve() for p in includes))
+        stubs = list(dict.fromkeys(p.resolve() for p in stubs))
         defines = {k: str(v) for k, v in config.get('defines', {}).items()}
         defines.update(dict(x.split('=', 1) if '=' in x else (x, '1') for x in args.define))
         params = {k: str(v) for k, v in config.get('params', {}).items()}
         params.update(dict(x.split('=', 1) for x in args.param))
+        if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
+            raise ConfigError('timeout must be a positive finite number')
         selected = args.frontend or config.get('frontend', 'auto')
         options = dict(cache_dir=args.cache_dir, frontend=selected, yosys=args.yosys,
                        timeout=args.timeout or config.get('timeout', 60),
@@ -62,22 +85,73 @@ def main() -> int:
                        xilinx=args.xilinx or config.get('blackbox_primitives') == 'xilinx')
         if args.command == 'gen':
             from .generate import generate
-            module = args.module or config.get('working_top')
-            scope = 'standalone' if module or config.get('scope_mode') == 'standalone' else 'full'
+            from .index import WorkspaceIndex, choose_top, resolve_design, rtl_files
+            module = args.module or (config.get('working_top') if not args.top else None)
+            if module and '.' in module:
+                raise ConfigError('inherited instance selection: unavailable in v1')
             if module:
                 top = module
+            files = list(dict.fromkeys(p for item in files
+                                       for p in (rtl_files(item.resolve()) if item.is_dir() else [item.resolve()])))
+            if not files:
+                raise ConfigError('gen requires an RTL file or directory (CLI arguments or config files)')
+            libraries = list(stubs)
+            if options['xilinx']:
+                executable = shutil.which(args.yosys)
+                if executable:
+                    suite = Path(executable).resolve().parent.parent / 'share/yosys/xilinx'
+                    libraries.extend(p for name in ('cells_sim.v', 'cells_xtra.v')
+                                     if (p := suite / name).is_file())
+            index = WorkspaceIndex.build(root, include_dirs=includes, defines=defines,
+                                         extra_files=[*files, *libraries])
+            selection = (dict(module=top, reason='explicit selection', candidates=[top]) if top
+                         else choose_top(index, files, args.cursor))
+            top = selection['module']
+            scope = 'standalone' if index.is_instantiated(top) else 'full'
+            if scope == 'standalone':
                 options['params'] = {**{k: str(v) for k, v in config.get('standalone_params', {}).items()}, **params}
+            elif config.get('standalone_params'):
+                raise ConfigError('standalone_params requires an instantiated module selected for standalone analysis')
+            files, missing = resolve_design(index, files, top=top, stubs=libraries,
+                                            xilinx=options['xilinx'])
+            options['missing_modules'] = missing
+            generated_stubs = {}
+            if missing:
+                from .frontend import digest
+                directory = root / '.rtlviz/stubs'
+                directory.mkdir(parents=True, exist_ok=True)
+                for name, descriptor in missing.items():
+                    path = directory / (digest([name, descriptor]) + '.json')
+                    path.write_text(json.dumps(dict(module=name, **descriptor), indent=2) + '\n')
+                    generated_stubs[name] = str(path)
+            # Snapshot the effective CLI/config values, including discovered
+            # sources. Run and presentation settings remain outside the recipe.
+            config.update(top=top, files=list(map(str, files)), frontend=selected,
+                          include_dirs=list(map(str, includes)), defines=defines,
+                          stubs=list(map(str, stubs)), split_modules=options['split_modules'],
+                          blackbox_primitives='xilinx' if options['xilinx'] else None,
+                          timeout=options['timeout'])
+            if scope == 'standalone':
+                config.update(params={}, standalone_params=options['params'], working_top=top)
+            else:
+                config.update(params=options['params'])
             # A fresh request is a synchronous elaboration attempt. A known
             # failure returns immediately; there is no background job to await.
             if args.require_fresh:
                 bound = args.fresh_timeout if args.fresh_timeout is not None else (args.timeout if args.timeout is not None else 30)
-                if bound < 0:
-                    raise ConfigError('fresh timeout must be nonnegative')
+                if not math.isfinite(bound) or bound < 0:
+                    raise ConfigError('fresh timeout must be finite and nonnegative')
                 options['timeout'] = max(0.001, bound)
             out = args.out or (config_path.parent / config.get('output_dir', 'docs/rtlviz')
                                if config_path else Path('docs/rtlviz'))
+            config['output_dir'] = str(out.resolve())
+            config['timeout'] = options['timeout']
             response, failure = generate(files, top=top, out_dir=out, scope=scope,
-                                         config_snapshot=config, require_fresh=args.require_fresh, **options)
+                                         config_snapshot=config, top_selection=selection,
+                                         require_fresh=args.require_fresh, **options)
+            response.update(top_selection=selection, unresolved_modules=missing,
+                            generated_stubs=generated_stubs,
+                            workspace_index=str(root / '.rtlviz/index.json'), config_snapshot=config)
             if failure:
                 print(str(failure), file=sys.stderr)
             print(json.dumps(response))

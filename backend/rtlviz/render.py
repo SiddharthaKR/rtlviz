@@ -83,6 +83,10 @@ def render_module(design, key, module, pages, out):
     front = '---\n' + '\n'.join(f'{k}: {json.dumps(v, ensure_ascii=True)}' for k, v in metadata.items()) + '\n---'
     notes = ['inventory only; parent context not applied.',
              'Reset assumption: reset is deasserted. Timing, paths, grouping, FSM and register maps are unavailable in Phase 2.']
+    if design.get('scope') == 'standalone':
+        overrides = design.get('semantic_request', {}).get('standalone_params', {})
+        notes.append('standalone; explicit parameter overrides: ' + escape(json.dumps(overrides, sort_keys=True))
+                     if overrides else 'standalone (defaults)')
     if module.get('blackbox'):
         notes.append('Blackbox interface; implementation inventory unavailable in this parent design.')
     if stale:
@@ -108,6 +112,13 @@ def render_module(design, key, module, pages, out):
                   module.get('ports', []), key=lambda p: (
                       p.get('src') is None, (p.get('src') or {}).get('file', ''),
                       (p.get('src') or {}).get('line', 0), (p.get('src') or {}).get('col') or 0))])
+        unknown = design.get('unresolved_modules', {}).get(key)
+        if unknown and module.get('blackbox'):
+            parts['ports'] = ('## Ports\n\nMissing implementation; names from syntax only. '
+                              'Widths and directions unknown.\n\n' + table(
+                ['Name', 'Direction', 'Width', 'Signed', 'Source'],
+                [[escape(name), 'unknown', 'unknown', 'unknown', 'unavailable']
+                 for name in sorted(unknown['ports'])]))
         parameter_source = module.get('parameter_source', 'unavailable')
         parameter_body = ('Unavailable: resolved parameter inventory was not recorded.'
                           if parameter_source == 'unavailable' else table(['Name', 'Value'], [

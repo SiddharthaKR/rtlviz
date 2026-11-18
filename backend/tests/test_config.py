@@ -10,6 +10,40 @@ from rtlviz.config import ConfigError, load_config
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.parametrize('setting', ['regmap: {}', 'port_qformats: {}',
+                                   'analysis_budgets: {}', 'clock_groups: {}',
+                                   'working_top: top.child'])
+def test_v2_keys_report_unavailable(tmp_path, setting):
+    path = tmp_path / 'rtlviz.yaml'
+    path.write_text(setting + '\n')
+    run = subprocess.run([sys.executable, '-m', 'rtlviz', 'gen', '--config', str(path)],
+                         text=True, capture_output=True)
+    assert run.returncode != 0
+    assert 'unavailable in v1' in json.loads(run.stdout)['message']
+    assert json.loads(run.stdout)['stage'] == 'config'
+
+
+def test_unknown_key_is_located_and_nested_keys_rejected(tmp_path):
+    path = tmp_path / 'rtlviz.yaml'
+    path.write_text('top: dut\nfronted: auto\n')
+    with pytest.raises(ConfigError, match=r'rtlviz.yaml:2:.*fronted'):
+        load_config(path)
+    path.write_text('blocks: {group: {celss: []}}\n')
+    with pytest.raises(ConfigError, match='blocks'):
+        load_config(path)
+
+
+def test_config_defaults_and_categories(tmp_path):
+    from rtlviz.config import CATEGORIES
+    path = tmp_path / 'rtlviz.yaml'
+    path.write_text('working_top: dut\n')
+    config = load_config(path)
+    assert config['display_depth'] == 1 and config['timeout'] == 60
+    assert set(config) <= CATEGORIES.keys()
+    assert CATEGORIES['blocks'] == 'presentation'
+    assert CATEGORIES['standalone_params'] == 'assumptions'
+
+
 def test_frontend_is_validated_and_defaults_auto(tmp_path):
     path = tmp_path / 'rtlviz.yaml'
     path.write_text('top: dut\n')

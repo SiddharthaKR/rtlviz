@@ -4,6 +4,7 @@ from copy import deepcopy
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import shutil
 
 from . import ANALYZER_VERSION
 from .frontend import FrontendError, digest, elaborate, file_hash, source_dependencies
@@ -38,8 +39,44 @@ def semantic_request(files, top, options, scope):
                 frontend=options.get('frontend', 'auto'),
                 include_dirs=[str(Path(p).resolve()) for p in options.get('include_dirs', [])],
                 stubs=[str(Path(p).resolve()) for p in options.get('stubs', [])],
-                params=options.get('params', {}), defines=options.get('defines', {}),
-                split_modules=options.get('split_modules', {}), xilinx=options.get('xilinx', False))
+                params=options.get('params', {}) if scope != 'standalone' else {},
+                standalone_params=options.get('params', {}) if scope == 'standalone' else {},
+                defines=options.get('defines', {}),
+                split_modules=options.get('split_modules', {}), xilinx=options.get('xilinx', False),
+                missing_modules=options.get('missing_modules', {}))
+
+
+def inventory_environment(options):
+    """Check tool/analyzer changes without invoking Yosys for a re-render."""
+    import pyslang
+
+    executable = shutil.which(options.get('yosys', 'yosys'))
+    paths = [Path(__file__).with_name(name) for name in
+             ('frontend.py', 'loader.py', 'regs.py', 'parameters.py', 'split.py', 'ir.py', 'generate.py')]
+    paths.append(Path(__file__).parent / 'yosys/script.ys.j2')
+    if executable:
+        tool = Path(executable).resolve()
+        paths.append(tool)
+        suite = tool.parent.parent / 'share/yosys'
+        paths.append(suite / 'plugins/slang.so')
+        if options.get('xilinx'):
+            paths.extend(suite / 'xilinx' / name for name in ('cells_sim.v', 'cells_xtra.v'))
+    return dict(artifacts=hashes(paths), parser_version=getattr(pyslang, '__version__', None))
+
+
+def header_inventory(files, options):
+    directories = {Path(p).resolve().parent for p in [*files, *options.get('stubs', [])]}
+    directories.update(Path(p).resolve() for p in options.get('include_dirs', []))
+    return sorted({str(p.resolve()) for directory in directories
+                   for suffix in ('*.vh', '*.svh') for p in directory.rglob(suffix) if p.is_file()})
+
+
+def reusable_inventory(design, request, environment, headers):
+    return (design and design.get('status') == 'fresh' and
+            design.get('semantic_request') == request and
+            design.get('inventory_environment') == environment and
+            design.get('header_inventory') == headers and
+            hashes(design.get('input_manifest', {})) == design.get('input_manifest'))
 
 
 def failed_design(previous, *, top, request, error):
@@ -99,13 +136,14 @@ def failed_design(previous, *, top, request, error):
 
 
 def generate(files, *, top, out_dir, scope='full', config_snapshot=None,
-             require_fresh=False, **options):
+             require_fresh=False, top_selection=None, **options):
     with publication_lock(Path(out_dir).resolve()):
         return _generate(files, top=top, out_dir=out_dir, scope=scope,
-                         config_snapshot=config_snapshot, require_fresh=require_fresh, **options)
+                         config_snapshot=config_snapshot, require_fresh=require_fresh,
+                         top_selection=top_selection, **options)
 
 
-def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, **options):
+def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None, **options):
     out = Path(out_dir).resolve()
     previous = None
     saved = out / 'design_ir.json'
@@ -114,8 +152,21 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, **o
         if previous.get('top') != top or previous.get('scope') != scope:
             previous = None  # A different selection is not previous facts.
     request = semantic_request(files, top, options, scope)
+    environment = inventory_environment(options)
+    headers = header_inventory(files, options)
+    inventory_cache = Path(options.get('cache_dir', '.rtlviz/cache')) / (digest(request) + '.inventory.json')
+    cached = previous
+    if not reusable_inventory(cached, request, environment, headers):
+        try:
+            cached = json.loads(inventory_cache.read_text())
+        except (OSError, ValueError):
+            cached = None
     failure = None
     try:
+        if reusable_inventory(cached, request, environment, headers):
+            design = deepcopy(cached)
+            design['config_snapshot'] = config_snapshot or {}
+            return publish_inventory(design, out, top, top_selection, options, None, require_fresh)
         result = elaborate(files, top=top, **options)
         design = load_design(result, top=top, scope=scope).to_dict()
         metadata_file = result.netlist.with_suffix('.metadata.json')
@@ -137,10 +188,26 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, **o
         # successful dependency inventory, including external includes.
         if any(design['input_manifest'].get(p) != h for p, h in metadata.get('dependencies', {}).items()):
             raise FrontendError('RTL inputs changed before inventory publication; retry')
+        design.update(inventory_environment=environment, header_inventory=headers)
+        inventory_cache.parent.mkdir(parents=True, exist_ok=True)
+        # Output locks serialize one publication directory; unique atomic cache
+        # staging also supports simultaneous publications to different outputs.
+        import os
+        import tempfile
+        with tempfile.NamedTemporaryFile(dir=inventory_cache.parent, delete=False) as staged:
+            staged.write(json.dumps(design, indent=2).encode())
+            temporary = staged.name
+        os.replace(temporary, inventory_cache)
     except (FrontendError, OSError, ValueError) as exc:
         failure = exc if isinstance(exc, FrontendError) else FrontendError(str(exc))
         design = failed_design(previous, top=top, request=request, error=failure)
         design['config_snapshot'] = config_snapshot or {}
+    return publish_inventory(design, out, top, top_selection, options, failure, require_fresh)
+
+
+def publish_inventory(design, out, top, top_selection, options, failure, require_fresh):
+    design['top_selection'] = top_selection
+    design['unresolved_modules'] = options.get('missing_modules', {})
     pages = render_design(design, out)
     stale = design['status'] != 'fresh'
     response = dict(status='error' if failure or (require_fresh and stale) else 'ok',

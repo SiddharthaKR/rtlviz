@@ -465,6 +465,8 @@ PID/two_stage review pages and evidence are in docs/verification/phase2/.
 
 ### Phase 3: Zero-config mode and workspace index
 
+Current status: accepted 2026-11-19 (delegated reviewer); see docs/phase-3-progress.md.
+
 - `index.py`: scan the workspace with pyslang (syntax only, fast) for module definitions and instantiations; cache as `.rtlviz/index.json`, rebuilt incrementally on file change.
 - Top auto-detect: modules defined but never instantiated; skip testbench-like modules (no ports, contains `initial` with delays). If several remain, use the one under the cursor or the file's first.
 - Unresolved instances: search the index; if absent, generate a blackbox stub from the instantiation's port names (widths `unknown`) and add a warning.
@@ -472,6 +474,9 @@ PID/two_stage review pages and evidence are in docs/verification/phase2/.
 - **Accept [v1]:** `rtlviz gen examples/single_sv/<file>.sv` works with no config; a file instantiating a module from another folder resolves it via the index.
 
 ### Phase 4: VS Code extension shell
+
+Current status: automated checks accepted 2026-11-19 (tsc, mocha, Python CLI tests); the
+VS Code WSL acceptance in extension/MANUAL-ACCEPTANCE.md needs a human. See docs/phase-4-progress.md.
 
 - Scaffold with `yo code` (TypeScript). `extensionKind: ["workspace"]`.
 - Commands: `rtlviz.showArchitecture` (current module), `rtlviz.generateAll`, `rtlviz.openIndex`.

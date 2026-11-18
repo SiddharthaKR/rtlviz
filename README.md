@@ -42,5 +42,7 @@ See `docs/phase-1-progress.md` for verification evidence and outstanding blocker
 Phase 1 is accepted and committed (`782c21f`). P1-KI-01 is fixed in `31f2ff8`;
 the post-fix Phase 1 suite recorded 22 passing tests. Phase 2 (IR and Markdown
 inventory pages, `rtlviz gen`) is accepted: 59 tests pass in WSL, and the PID and
-two_stage review pages are in `docs/verification/phase2/`. See
-[the current progress report](docs/progress-report.md).
+two_stage review pages are in `docs/verification/phase2/`. Phase 3 (zero-config
+`rtlviz gen <file-or-dir>`, workspace index) and Phase 4 (VS Code extension shell in
+`extension/`; manual VS Code acceptance pending) are accepted: 90 tests pass in WSL.
+See [the current progress report](docs/progress-report.md).

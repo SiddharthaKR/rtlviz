@@ -45,7 +45,8 @@ def load_modules(raw, *, frontend, revision, requested_frontend=None):
                              spec.get('parameter_default_values', {}).items()}
         if 'parameter_default_values' not in spec:
             module.parameter_source = 'unavailable'
-        for name, port in spec.get('ports', {}).items():
+        port_specs = {} if attributes.get('rtlviz_unknown_interface') else spec.get('ports', {})
+        for name, port in port_specs.items():
             net = spec.get('netnames', {}).get(name, {})
             bits = port['bits']
             offset = port.get('offset', net.get('offset', 0))
@@ -53,13 +54,22 @@ def load_modules(raw, *, frontend, revision, requested_frontend=None):
             if port.get('upto', net.get('upto')):
                 left, right = right, left
             signed = port.get('signed', net.get('signed'))
+            signed_source = 'netlist' if signed is not None else None
+            # Stock write_json omits is_signed when false. This contract applies
+            # to read_verilog, not to slang's separately emitted provenance.
+            if (signed is None and frontend == 'verilog' and
+                    attributes.get('rtlviz_unmodeled_via') != 'split'):
+                signed, signed_source = 0, 'read_verilog write_json default'
             module.ports.append(Port(name, port['direction'], len(bits),
                                      bool(integer(signed)) if signed is not None else None,
                                      parse_source(port.get('attributes', {}).get('src') or
                                                   net.get('attributes', {}).get('src')),
                                      list(bits), left, right,
-                                     'netlist' if signed is not None else None))
+                                     signed_source))
         module.registers, module.warnings = extract_registers(spec, parse_source)
+        if attributes.get('rtlviz_unknown_interface'):
+            module.parameter_source = 'unavailable'
+            module.warnings.append('Missing module: port widths and directions unknown; no interface declarations available')
         for name, cell in sorted(spec.get('cells', {}).items()):
             target = cell['type']
             if target not in raw:

@@ -67,3 +67,20 @@ def test_first_failure_has_error_page_without_previous_facts(tmp_path):
     body = Path(data['pages']['bad']).read_text()
     assert 'failed' in body.lower()
     assert not json.loads((out / 'design_ir.json').read_text())['modules']['bad']['ports']
+
+
+def test_presentation_reuses_ir_even_at_new_output_without_yosys(tmp_path, monkeypatch):
+    from rtlviz.generate import generate
+    files = [ROOT / 'examples/tiny/two_stage.sv']
+    cache = tmp_path / 'cache'
+    first, failure = generate(files, top='two_stage', out_dir=tmp_path / 'first', cache_dir=cache,
+                              config_snapshot={'display_depth': 1})
+    assert failure is None
+    def forbidden(*args, **kwargs):
+        raise AssertionError('presentation-only generation must not invoke elaboration')
+    monkeypatch.setattr('rtlviz.generate.elaborate', forbidden)
+    second, failure = generate(files, top='two_stage', out_dir=tmp_path / 'second', cache_dir=cache,
+                               timeout=5, config_snapshot={'display_depth': 3, 'blocks': {}})
+    assert failure is None and second['status'] == 'ok'
+    assert first['based_on_revision'] == second['based_on_revision']
+    assert Path(second['primary']).exists()

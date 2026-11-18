@@ -95,6 +95,59 @@ def blackbox_interfaces(path: Path) -> tuple[list[str], str]:
     return names, '\n'.join(declarations)
 
 
+def missing_interface_signature(name: str, descriptor: dict) -> str:
+    """Parser scaffolding only: never a declaration of the missing RTL's facts.
+
+    Input placeholders permit arbitrary expressions/constants at the call site.
+    Scalar conversions and directions are deliberately discarded at this cut.
+    """
+    def identifier(value):
+        if not value or any(c.isspace() or c == '\0' for c in value):
+            raise FrontendError('Invalid missing-interface identifier')
+        return '\\' + value + ' '
+
+    ports = ',\n'.join('input wire ' + identifier(port) for port in sorted(descriptor['ports']))
+    return ('// Generated placeholders only; widths/directions unknown.\n'
+            '(* blackbox, keep, rtlviz_unknown_interface = 1 *)\nmodule ' +
+            identifier(name) + '(\n' + ports + '\n);\nendmodule\n')
+
+
+def materialize_missing_interfaces(raw: dict, missing_modules: dict, *, frontend: str) -> dict:
+    """Make explicit unknown cuts; remove every slang placeholder-derived fact."""
+    cells = [(owner, name, cell) for owner, module in raw['modules'].items()
+             for name, cell in module.get('cells', {}).items()]
+    observed = {cell['type'] for _, _, cell in cells}
+    unexpected = {name for name in observed if name not in raw['modules']
+                  and name not in missing_modules and not name.startswith('$')}
+    if unexpected:
+        raise FrontendError('unresolved modules absent from syntax index: ' + ', '.join(sorted(unexpected)))
+    placeholder_connections = {}
+    for name, descriptor in missing_modules.items():
+        if name not in observed:
+            continue  # Inactive generate branches do not invent instances.
+        existing = raw['modules'].get(name)
+        if existing is not None and not (
+                frontend == 'slang' and existing.get('attributes', {}).get('rtlviz_unknown_interface')):
+            raise FrontendError(f'{name}: indexed missing module unexpectedly has a definition; retry')
+        reason = 'missing module; port widths and directions unknown'
+        if frontend == 'slang':
+            reason += '; placeholder boundary connections withheld'
+            for owner, cellname, cell in cells:
+                if cell['type'] != name:
+                    continue
+                # A scalar input stub can truncate an 8-bit expression. Do not
+                # publish that conversion as the real unknown interface wiring,
+                # and do not reconstruct missing bits from guesses about RTL.
+                placeholder_connections.setdefault(owner, {})[cellname] = cell.get('connections', {})
+                cell['connections'] = {}
+                cell.pop('port_directions', None)
+                cell.setdefault('attributes', {})['rtlviz_reason'] = reason
+        raw['modules'][name] = dict(
+            attributes={'blackbox': '1', 'rtlviz_unknown_interface': '1', 'rtlviz_reason': reason},
+            ports={}, cells={}, netnames={}, rtlviz_interface=descriptor)
+    return placeholder_connections
+
+
 def _elaborate_once(
     files: list[Path], *, top: str, cache_dir: Path = Path('.rtlviz/cache'),
     include_dirs: list[Path] | None = None, params: dict[str, str] | None = None,
@@ -102,6 +155,7 @@ def _elaborate_once(
     frontend: str, yosys: str = 'yosys', timeout: float = 60,
     xilinx: bool = False, requested_frontend: str, keep_portwidths: bool = False,
     fallback_reason: str | None = None,
+    missing_modules: dict | None = None,
 ) -> Elaboration:
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', top):
         raise FrontendError('Top must be an ordinary Verilog module identifier')
@@ -114,6 +168,7 @@ def _elaborate_once(
     includes = [Path(p).resolve(strict=True) for p in (include_dirs or [])]
     libraries = [Path(p).resolve(strict=True) for p in (stubs or [])]
     params, defines = params or {}, defines or {}
+    missing_modules = missing_modules or {}
     for key in [*params, *defines]:
         if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', key):
             raise FrontendError(f'Invalid parameter/define name: {key}')
@@ -138,6 +193,8 @@ def _elaborate_once(
     recipe = dict(files=list(map(str, files)), top=top, include_dirs=list(map(str, includes)),
                   params=params, defines=defines, libraries=list(map(str, libraries)),
                   frontend=frontend, requested_frontend=requested_frontend, keep_portwidths=keep_portwidths,
+                  missing_modules=missing_modules,
+                  missing_interface_implementation=file_hash(Path(__file__)) if missing_modules else None,
                   yosys=version_run.stdout.strip(),
                   slang=file_hash(plugin) if frontend == 'slang' and plugin.exists() else
                         (slang.stdout if slang is not None else None),
@@ -147,6 +204,12 @@ def _elaborate_once(
         recipe['parameter_inventory'] = file_hash(Path(__file__).with_name('parameters.py'))
     warnings = ((f'elaborated with read_verilog (slang failed: {fallback_reason})',)
                 if fallback_reason else ())
+    warnings += tuple(f'{name}: generated blackbox stub; port widths and directions unknown; '
+                      'implementation unavailable' for name in sorted(missing_modules))
+    if frontend == 'slang' and missing_modules:
+        warnings += ('Generated missing-module scalar input signatures are parser placeholders only; '
+                     'width conversions may truncate/extend connections; placeholder boundary '
+                     'connections withheld, directions and widths unknown',)
     # Conservative include inventory catches additions/shadowing as well as edits.
     # Yosys's dependency output adds actual includes outside these search roots.
     candidates = set(files + libraries) | source_dependencies(files, includes, defines)
@@ -189,6 +252,11 @@ def _elaborate_once(
                 options.extend(['-v', quote(interface)])
                 for name in names:
                     options.extend(['--blackboxed-module', name])
+            for number, (name, descriptor) in enumerate(sorted(missing_modules.items())):
+                interface = work / f'missing-{number}.sv'
+                interface.write_text(missing_interface_signature(name, descriptor))
+                parameter_libraries.append(interface)
+                options.extend(['-v', quote(interface), '--blackboxed-module', quote(name)])
         slang_args = work / 'slang.f'
         slang_args.write_text('--keep-hierarchy\n--allow-use-before-declare\n--top ' + top + '\n' +
                               ' '.join(options) + '\n' + '\n'.join(map(quote, files)) + '\n')
@@ -198,7 +266,9 @@ def _elaborate_once(
             frontend=frontend, libraries=list(map(quote, libraries)), top=top,
             options=' '.join(options), files=' '.join(map(quote, files)),
             params={k: quote(v) for k, v in params.items()}, output=quote(output),
-            slang_args=str(slang_args), keep_portwidths=keep_portwidths)
+            slang_args=str(slang_args), keep_portwidths=keep_portwidths,
+            missing_modules=missing_modules,
+            missing_slang_modules=[quote(name) for name in sorted(missing_modules)] if frontend == 'slang' else [])
         script_path = work / 'script.ys'
         script_path.write_text(script)
         before = {str(p): file_hash(p) for p in candidates}
@@ -209,6 +279,10 @@ def _elaborate_once(
             failure.write_text(log)
             raise FrontendError(log[-12000:])
         raw = json.loads(output.read_text())
+        placeholder_connections = {}
+        if missing_modules:
+            placeholder_connections = materialize_missing_interfaces(raw, missing_modules, frontend=frontend)
+            output.write_text(json.dumps(raw))
         module_parameters = {}
         if frontend == 'slang':
             from .parameters import top_parameters
@@ -235,6 +309,8 @@ def _elaborate_once(
         logfile.write_text(log)
         record = dict(revision=revision, recipe=recipe, dependencies=manifest,
                       module_parameters=module_parameters,
+                      missing_modules=missing_modules,
+                      placeholder_connections=placeholder_connections,
                       frontend=frontend, requested_frontend=requested_frontend,
                       fallback_reason=fallback_reason, warnings=warnings)
         (cache_dir / f'{revision}.metadata.json').write_text(json.dumps(record, indent=2, sort_keys=True))
