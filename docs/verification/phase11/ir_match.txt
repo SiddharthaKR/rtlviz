@@ -1,0 +1,4 @@
+red_pitaya_pid_block ports: 13 parameters: {'ARBITRARY_SATURATION': '1', 'DERIVATIVE': '0', 'DSR': '10', 'FILTERMINBW': '10', 'FILTERSHIFTBITS': '5', 'FILTERSTAGES': '4', 'GAINBITS': '24', 'ISR': '32', 'PSR': '12'}
+red_pitaya_pid_block mismatches: none
+fsm_counter ports: 5 parameters: {}
+fsm_counter mismatches: none

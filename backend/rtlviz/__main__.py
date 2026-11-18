@@ -19,7 +19,7 @@ class JsonArgumentParser(argparse.ArgumentParser):
 def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
-    for command in ('elaborate', 'gen', 'analyze', 'fsm'):
+    for command in ('elaborate', 'gen', 'analyze', 'fsm', 'inst', 'tb'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -44,6 +44,17 @@ def main() -> int:
             cli.add_argument('--max-diagram-nodes', type=int)
             cli.add_argument('--require-fresh', action='store_true')
             cli.add_argument('--fresh-timeout', type=float)
+        if command in ('inst', 'tb'):  # Phase 11
+            cli.add_argument('--module')
+            cli.add_argument('--allow-stale', action='store_true')
+            cli.add_argument('--out', type=Path)
+        if command == 'inst':
+            cli.add_argument('--instance')
+            cli.add_argument('--net-type', choices=['logic', 'wire'], default='logic')
+        if command == 'tb':
+            cli.add_argument('--style', choices=['sv', 'cocotb'], required=True)
+            cli.add_argument('--simulator', choices=['icarus', 'verilator'], default='icarus')
+            cli.add_argument('--analysis-timeout', type=float, default=5.0)
     try:
         args = parser.parse_args()
         # Discover the project root upward from the target, falling back to the
@@ -87,6 +98,11 @@ def main() -> int:
                        include_dirs=includes, stubs=stubs, defines=defines,
                        split_modules=config.get('split_modules', {}), params=params,
                        xilinx=args.xilinx or config.get('blackbox_primitives') == 'xilinx')
+        if args.command in ('inst', 'tb'):
+            from .skeleton import run as run_skeleton
+            return run_skeleton(args, config=config, config_path=config_path, root=root, files=files,
+                                params=params, includes=includes, stubs=stubs, defines=defines,
+                                options=options)
         if args.command == 'gen':
             from .generate import generate
             from .index import WorkspaceIndex, choose_top, resolve_design, rtl_files

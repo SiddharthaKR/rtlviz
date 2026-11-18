@@ -1,0 +1,10 @@
+// tb_fsm_counter_stimulus.svh: stimulus for tb_fsm_counter.
+// Created once by rtlviz tb and never overwritten; edit freely.
+// Available: rtlviz_reset() task, RESET_CYCLES, PERIOD_NS_<clock> and the DUT signals.
+initial begin
+    start = '0;
+    ready = '0;
+    rtlviz_reset();
+    repeat (10) @(posedge clk);
+    $finish;
+end

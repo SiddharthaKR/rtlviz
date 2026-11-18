@@ -45,5 +45,5 @@ inventory pages, `rtlviz gen`) is accepted: 59 tests pass in WSL, and the PID an
 two_stage review pages are in `docs/verification/phase2/`. Phase 3 (zero-config
 `rtlviz gen <file-or-dir>`, workspace index) and Phase 4 (VS Code extension shell in
 `extension/`; manual VS Code acceptance pending), Phase 5a (timing analysis, `rtlviz analyze`)
-and Phase 13 (FSM extraction, `rtlviz fsm`, `gen --fsm`) are accepted: 164 tests pass in WSL.
+and Phase 13 (FSM extraction, `rtlviz fsm`, `gen --fsm`) are accepted, as is v2 Phase 11 (`rtlviz inst`, `rtlviz tb`): 183 tests pass in WSL.
 See [the current progress report](docs/progress-report.md).

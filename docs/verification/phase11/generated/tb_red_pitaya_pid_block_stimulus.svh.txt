@@ -1,0 +1,15 @@
+// tb_red_pitaya_pid_block_stimulus.svh: stimulus for tb_red_pitaya_pid_block.
+// Created once by rtlviz tb and never overwritten; edit freely.
+// Available: rtlviz_reset() task, RESET_CYCLES, PERIOD_NS_<clock> and the DUT signals.
+initial begin
+    sync_i = '0;
+    dat_i = '0;
+    diff_dat_i = '0;
+    addr = '0;
+    wen = '0;
+    ren = '0;
+    wdata = '0;
+    rtlviz_reset();
+    repeat (10) @(posedge clk_i);
+    $finish;
+end

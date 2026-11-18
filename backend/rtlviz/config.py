@@ -26,8 +26,9 @@ class ConfigError(ValueError):
     pass
 
 
+# clocks (category 2) is consumed only by Phase 11 testbench generation.
 DEFERRED = {'regmap', 'port_qformats', 'analysis_budgets', 'clock_groups',
-            'clocks', 'scope_mode', 'boundary_root'}
+            'scope_mode', 'boundary_root'}
 
 
 def unavailable_features(values):
@@ -102,12 +103,26 @@ def load_config(path: Path) -> dict:
                 ('cells' in spec and (not isinstance(spec['cells'], list) or
                                      any(not isinstance(c, str) for c in spec['cells'])))):
             raise ConfigError(f'{path}: blocks entries accept only label and cells')
+    validate_clocks(values.get('clocks', {}), path)
     if values.get('blackbox_primitives') not in (None, 'xilinx'):
         raise ConfigError(f'{path}: blackbox_primitives must be xilinx')
     unavailable = unavailable_features(values)
     if unavailable:
         raise ConfigError(f'{path}: ' + '; '.join(unavailable))
     return effective_config(values)
+
+
+def validate_clocks(clocks, path='config'):
+    """clocks: {<port>: {period_ns: <positive number>}}; used by generated TBs only."""
+    if not isinstance(clocks, dict):
+        raise ConfigError(f'{path}: clocks must be a mapping of clock port to settings')
+    for name, spec in clocks.items():
+        if (not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_$]*', name)
+                or not isinstance(spec, dict) or set(spec) != {'period_ns'}
+                or isinstance(spec['period_ns'], bool)
+                or not isinstance(spec['period_ns'], (int, float))
+                or not math.isfinite(spec['period_ns']) or spec['period_ns'] <= 0):
+            raise ConfigError(f'{path}: clocks entries require exactly period_ns: <positive number>')
 
 
 def validate_splits(splits):

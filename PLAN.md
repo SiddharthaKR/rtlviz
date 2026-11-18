@@ -544,6 +544,8 @@ P5a implements graph, SCC, delay-set DP, supported memory timing and shared symb
 
 ### Phase 11: Instance template and testbench skeleton [v2]
 
+Current status: accepted 2026-11-19 (delegated reviewer); see docs/phase-11-progress.md.
+
 - Refuse stale results by default for both instance and testbench generation. `--allow-stale` explicitly overrides and writes a stale warning, based_on_revision and current_revision into the generated file header. Freshness does not remove the existing provisional-analysis restrictions on LATENCY.
 - Require fresh + complete ports and parameters, not completion of all path analysis. Instance and TB skeleton generation can proceed while conditions refine. LATENCY additionally requires fresh + complete facts for every pair it depends on, plus the existing exact/aligned/non-recurrent rules; otherwise omit it and add a comment explaining why. --allow-stale does not waive completeness requirements or authorize stale LATENCY claims.
 

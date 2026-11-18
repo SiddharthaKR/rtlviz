@@ -8,7 +8,7 @@ Network is off; no writes outside the repo. Use repository-local temp/cache path
 
 Phase 1 accepted and committed as 782c21f. P1-KI-01 resolved by scoped hierarchy
 -keep_portwidths; the independent width-disagreement guard MUST remain.
-Accepted by the delegated reviewer: P2 (2026-11-18), P3, P4-automated, P5a, P13 (2026-11-19).
+Accepted by the delegated reviewer: P2 (2026-11-18), P3, P4-automated, P5a, P13, P11 (2026-11-19).
 Review mode (user, 2026-11-18): Codex implements, Claude reviews and verifies each
 phase gate unsupervised; follow v1 build order P3, P5a, P4, P5b, P7, P13.
 Each phase still ends with its acceptance checks passing and a written report.

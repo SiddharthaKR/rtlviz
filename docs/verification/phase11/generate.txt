@@ -1,0 +1,23 @@
+# tools
+Verilator 5.055 devel rev v5.054-63-g57bbb293d (mod)
+Icarus Verilog version 14.0 (devel) (s20260301-812-g9f2605013-dirty)
+
+# generation (stdout is one JSON object per command)
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz inst /mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p11/examples/tiny/fsm_counter.sv --module fsm_counter > inst_fsm.json
+[exit 0]
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz inst /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v --module red_pitaya_pid_block > inst_pid.json
+[exit 0]
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz tb /mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p11/examples/tiny/fsm_counter.sv --module fsm_counter --style sv --out tb > tb_fsm.json
+[exit 0]
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz tb /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v --module red_pitaya_pid_block --style sv --out tb > tb_pid.json
+[exit 0]
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz tb /mnt/c/Users/siddh/Documents/Personal/RTLVIZ-p11/examples/tiny/fsm_counter.sv --module fsm_counter --style cocotb --out cocotb_fsm > cocotb_fsm.json
+[exit 0]
+$ /home/siddhartha/rtlviz/.venv/bin/python -m rtlviz tb /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v /home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v --module red_pitaya_pid_block --style cocotb --out cocotb_pid > cocotb_pid.json
+[exit 0]
+cocotb_fsm.json ok stale=False {'done': None}
+cocotb_pid.json ok stale=False {'dat_o': None, 'diff_dat_o': None, 'ack': None, 'rdata': None}
+inst_fsm.json ok stale=False 
+inst_pid.json ok stale=False 
+tb_fsm.json ok stale=False {'done': None}
+tb_pid.json ok stale=False {'dat_o': None, 'diff_dat_o': None, 'ack': None, 'rdata': None}
