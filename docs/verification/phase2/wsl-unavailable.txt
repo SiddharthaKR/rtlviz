@@ -1,0 +1,10 @@
+2026-11-18: attempted from the Windows working copy:
+wsl.exe -d Ubuntu-22.04 -- bash -lc 'cd /mnt/c/Users/siddh/Documents/Personal/RTLVIZ && source ~/tools/oss-cad-suite/environment >/dev/null 2>&1; PYTHONPATH=backend ~/rtlviz/.venv/bin/python -m pytest backend/tests -q -p no:cacheprovider --basetemp=.rtlviz/phase2-red'
+
+Process exit code: 1
+Access is denied.
+Error code: Wsl/Service/E_ACCESSDENIED
+
+WSL did not start. No pytest collection or tests ran. This is an environment
+failure, not a pytest result. Python and Yosys were not run on Windows.
+The historical cli-red.txt is from an earlier session, not current validation.

@@ -1,0 +1,202 @@
+"""Deterministic Markdown inventory, consuming serialized IR only."""
+
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+from urllib.parse import quote
+
+from .ir import reachable_module_keys
+
+
+def escape(value):
+    if value is None:
+        return 'unavailable'
+    text = str(value)
+    # Escape Markdown punctuation as entities, including table and HTML syntax.
+    return ''.join(f'&#{ord(c)};' if c in '|`[]_*\\' else
+                   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '\n': '<br>', '\r': ''}.get(c, c)
+                   for c in text)
+
+
+def filename(name):
+    readable = re.sub(r'[^A-Za-z0-9_-]', '_', name)[:72] or 'module'
+    return readable + '-' + hashlib.sha256(name.encode()).hexdigest()[:12] + '.md'
+
+
+def atomic_write(path, data):
+    """Replace a complete file, never expose partially written Markdown or JSON."""
+    temp = path.with_name(path.name + '.tmp')
+    temp.write_bytes(data)
+    os.replace(temp, path)
+
+
+def table(headers, rows):
+    lines = ['| ' + ' | '.join(headers) + ' |', '| ' + ' | '.join('---' for _ in headers) + ' |']
+    lines += ['| ' + ' | '.join(row) + ' |' for row in rows]
+    return '\n'.join(lines) if rows else 'None.'
+
+
+def region(name, content):
+    return f'<!-- GEN:BEGIN {name} -->\n{content}\n<!-- GEN:END {name} -->'
+
+
+def effective(design, module, key, default=None):
+    return module[key] if key in module else design.get(key, default)
+
+
+def source_link(src, out, changed, revision):
+    if not src:
+        return 'unavailable'
+    relative = quote(os.path.relpath(src['file'], out).replace(os.sep, '/'), safe='/.-_~')
+    text = f"[{escape(Path(src['file']).name)}:{src['line']}]({relative}#L{src['line']})"
+    if src['file'] in changed:
+        text += f' (line refs from {escape(revision)}; file changed)'
+    return text
+
+
+def control_net(value):
+    if value is None:
+        return 'unknown'
+    return f'derived logic (yosys {value})' if value.startswith('$') else value
+
+
+def known(value):
+    return 'unknown' if value is None else str(value)
+
+
+def render_module(design, key, module, pages, out):
+    based = effective(design, module, 'based_on_revision')
+    current = effective(design, module, 'current_revision')
+    status = effective(design, module, 'status', 'fresh')
+    changed = effective(design, module, 'changed_files', [])
+    error = effective(design, module, 'error')
+    stale = status != 'fresh'
+    metadata = dict(module=key, source=(module.get('src') or {}).get('file'),
+                    params=module.get('parameters', {}), scope=design.get('scope', 'full'),
+                    frontend=effective(design, module, 'frontend'),
+                    requested_frontend=effective(design, module, 'requested_frontend'),
+                    fallback_reason=design.get('fallback_reason'),
+                    based_on_revision=based, current_revision=current, status=status,
+                    stale=stale, changed_files=changed)
+    front = '---\n' + '\n'.join(f'{k}: {json.dumps(v, ensure_ascii=True)}' for k, v in metadata.items()) + '\n---'
+    notes = ['inventory only; parent context not applied.',
+             'Reset assumption: reset is deasserted. Timing, paths, grouping, FSM and register maps are unavailable in Phase 2.']
+    if module.get('blackbox'):
+        notes.append('Blackbox interface; implementation inventory unavailable in this parent design.')
+    if stale:
+        notes.insert(0, f'Stale: elaboration failed for {escape(current)}' if based else 'Analysis failed; no previous inventory facts.')
+        notes.append('Changed files: ' + (', '.join(map(escape, changed)) or 'none recorded'))
+    if error:
+        notes.append(escape(error))
+    splits = design.get('split_results', [])
+    if splits:
+        primary = design.get('frontend', 'unavailable')
+        child_frontends = sorted({r['frontend'] for r in splits})
+        notes.append('design elaborated in parts; frontends: ' + escape(primary) +
+                     ' (primary), ' + ', '.join(escape(f) + ' (child)' for f in child_frontends) +
+                     '. Parent split connectivity remains unknown; child inventory is independent.')
+    link = lambda src: source_link(src, out, changed, based)
+    notes.append('Source: ' + link(module.get('src')))
+    parts = {'status': '\n\n'.join(notes)}
+    if based is not None:
+        parts['ports'] = '## Ports\n\n' + table(
+            ['Name', 'Direction', 'Width', 'Signed', 'Source'],
+            [[escape(p['name']), escape(p['direction']), str(p['width']),
+              known(p.get('signed')).lower(), link(p.get('src'))] for p in sorted(
+                  module.get('ports', []), key=lambda p: (
+                      p.get('src') is None, (p.get('src') or {}).get('file', ''),
+                      (p.get('src') or {}).get('line', 0), (p.get('src') or {}).get('col') or 0))])
+        parameter_source = module.get('parameter_source', 'unavailable')
+        parameter_body = ('Unavailable: resolved parameter inventory was not recorded.'
+                          if parameter_source == 'unavailable' else table(['Name', 'Value'], [
+                              [escape(k), escape(v)] for k, v in sorted(module.get('parameters', {}).items())]))
+        parts['params'] = '## Parameters\n\nSource: ' + escape(parameter_source) + '\n\n' + parameter_body
+        rows = []
+        for instance in sorted(module.get('instances', []), key=lambda i: i['name']):
+            target = instance['module']
+            children = [r for r in splits if r['parent_type'] == target]
+            if children:
+                target_link = ', '.join(
+                    f"[{escape(record['module'])} (independent child)]({Path(pages[record['child_key']]).name})"
+                    for record in children)
+            else:
+                target_link = f'[{escape(target)}]({Path(pages[target]).name})' if target in pages else escape(target)
+            params = ', '.join(f'{k}={v}' for k, v in sorted(instance.get('parameters', {}).items()))
+            rows.append([escape(instance['name']), target_link, escape(params),
+                         escape('blackbox: ' + (instance.get('reason') or 'implementation unavailable')
+                                if instance.get('blackbox') else 'elaborated'), link(instance.get('src'))])
+        parts['hier'] = '## Hierarchy\n\n' + table(['Instance', 'Module', 'Parameters', 'Status', 'Source'], rows)
+        rows = []
+        for reg in sorted(module.get('registers', []), key=lambda r: r['id']):
+            reset = reg['reset_kind']
+            if reset != 'none':
+                reset += f": {control_net(reg.get('reset_net'))} active={known(reg.get('reset_active'))} value={known(reg.get('reset_value'))}"
+            enable = (f"{control_net(reg.get('enable'))} active={known(reg.get('enable_active'))}"
+                      if reg.get('enable') is not None or reg.get('enabled') else 'none')
+            rows.append([escape(reg['q']), str(reg['width']), escape(control_net(reg.get('clock'))),
+                         escape(known(reg.get('edge'))), escape(reset), escape(enable), link(reg.get('src'))])
+        parts['regs'] = '## Registers\n\n' + table(['Q', 'Width', 'Clock', 'Edge', 'Reset', 'Enable', 'Source'], rows)
+        warnings = list(design.get('warnings', [])) + list(module.get('warnings', []))
+        parts['warn'] = '## Warnings\n\n' + ('\n'.join('- ' + escape(w) for w in warnings) or 'None.')
+    else:
+        # Replace previous GEN facts with empty regions on a first-use failure.
+        parts.update({name: '' for name in ('ports', 'params', 'hier', 'regs', 'warn')})
+    generated = {name: region(name, value).encode() for name, value in parts.items()}
+    path = Path(pages[key])
+    prior = path if path.exists() else out / '.retired' / path.name
+    if prior.exists():
+        body = prior.read_bytes()
+        # Only machine-owned frontmatter and GEN spans change. In particular,
+        # never decode/re-encode manual CRLF, trailing spaces or outside prose.
+        if body.startswith(b'---\n') or body.startswith(b'---\r\n'):
+            body = re.sub(rb'\A---\r?\n.*?\r?\n---', lambda _: front.encode(), body, count=1, flags=re.S)
+        else:
+            body = front.encode() + b'\n' + body
+        for name, replacement in generated.items():
+            pattern = rb'<!-- GEN:BEGIN ' + name.encode() + rb' -->.*?<!-- GEN:END(?: ' + name.encode() + rb')? -->'
+            if re.search(pattern, body, re.S):
+                body = re.sub(pattern, lambda _: replacement, body, flags=re.S)
+            else:
+                body += b'\n\n' + replacement + b'\n'
+        return body
+    return (front.encode() + f'\n# {escape(key)}\n\n'.encode() +
+            b'<!-- MANUAL:BEGIN summary -->\n<!-- MANUAL:END -->\n\n' +
+            b'\n\n'.join(generated.values()) + b'\n')
+
+
+def render_design(design: dict, out_dir: Path) -> dict[str, str]:
+    out = Path(out_dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    reached = reachable_module_keys(design)
+    signatures = {r['parent_type'] for r in design.get('split_results', [])}
+    pages = {key: str(out / filename(key)) for key in sorted(reached - signatures)}
+    previous_ir = out / 'design_ir.json'
+    previous_keys = set(json.loads(previous_ir.read_text())['modules']) if previous_ir.exists() else set()
+    # Also normalize older or caller-provided IR without mutating its facts.
+    # Retain unreachable declarations explicitly; they are not active pages.
+    published = {**design, 'modules': {
+        key: {**module, 'reachable': key in reached}
+        if key not in reached or 'reachable' in module else module
+        for key, module in design['modules'].items()}}
+    # Assemble all bytes before publishing any file; assembly errors cannot
+    # replace a previous successful IR with half-rendered results.
+    contents = {key: render_module(design, key, design['modules'][key], pages, out) for key in pages}
+    for key, body in contents.items():
+        atomic_write(Path(pages[key]), body)
+    index = '# Inventory index\n\n' + '\n'.join(
+        f"- [{escape(key)}]({Path(pages[key]).name}) — " +
+        ('stale' if effective(design, design['modules'][key], 'status', 'fresh') != 'fresh' else 'fresh')
+        for key in pages) + '\n'
+    atomic_write(out / 'index.md', index.encode())
+    atomic_write(out / 'design_ir.json', (json.dumps(published, indent=2, ensure_ascii=True) + '\n').encode())
+    # Retire only known generated module filenames from the prior manifest.
+    # Preserve all bytes (including manual notes); never sweep arbitrary *.md.
+    for key in sorted(previous_keys - pages.keys()):
+        old_page = out / filename(key)
+        if old_page.is_file():
+            retired = out / '.retired'
+            retired.mkdir(exist_ok=True)
+            old_page.replace(retired / old_page.name)
+    return pages

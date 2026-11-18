@@ -208,10 +208,11 @@ def elaborate_split(files, *, top, frontend, split_modules, **options):
     log = cache / f'{revision}.log'
     shutil.copyfile(parent.log, log)
     warnings = parent.warnings + (note,)
+    parent_metadata = json.loads(parent.netlist.with_suffix('.metadata.json').read_text())
     output.with_suffix('.metadata.json').write_text(json.dumps(dict(
         revision=revision, primary_revision=parent.revision, split_modules=split_modules,
         split_results=results, dependencies=before, frontend=parent.frontend,
         requested_frontend=parent.requested_frontend, fallback_reason=parent.fallback_reason,
-        warnings=warnings), indent=2))
+        warnings=warnings, module_parameters=parent_metadata.get('module_parameters', {})), indent=2))
     return replace(parent, netlist=output, revision=revision, log=log, cache_hit=hit,
                    warnings=warnings, split_results=tuple(results))

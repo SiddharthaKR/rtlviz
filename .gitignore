@@ -6,3 +6,4 @@ __pycache__/
 examples/pyrpl_src/
 .superpowers/
 
+.generation.lock

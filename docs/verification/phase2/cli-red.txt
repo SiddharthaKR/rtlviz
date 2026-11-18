@@ -1,0 +1,55 @@
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+__________________ test_gen_two_stage_deterministic_and_json ___________________
+
+tmp_path = PosixPath('/home/siddhartha/rtlviz/.rtlviz/p2-cli-red/test_gen_two_stage_determinist0')
+
+    def test_gen_two_stage_deterministic_and_json(tmp_path):
+        out, cache = tmp_path / 'pages', tmp_path / 'cache'
+        files = [ROOT / 'examples/tiny/two_stage.sv']
+        first = run_gen(files, 'two_stage', out, cache)
+>       assert first.returncode == 0, first.stderr
+E       AssertionError: argument command: invalid choice: 'gen' (choose from 'elaborate')
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/siddhartha/rtlviz/.venv/bin/python', '-m', 'rtlviz', 'gen', '/home/siddhartha/rtlviz/exa...tend": null, "fallback_reason": null}\n', stderr="argument command: invalid choice: 'gen' (choose from 'elaborate')\n").returncode
+
+backend/tests/test_generate.py:19: AssertionError
+________ test_failed_child_keeps_old_pages_and_unrelated_sibling_fresh _________
+
+tmp_path = PosixPath('/home/siddhartha/rtlviz/.rtlviz/p2-cli-red/test_failed_child_keeps_old_pa0')
+
+    def test_failed_child_keeps_old_pages_and_unrelated_sibling_fresh(tmp_path):
+        files = [tmp_path / name for name in ('top.v', 'child.v', 'sibling.v')]
+        files[0].write_text('module top(input clk,d, output q,r); child c(clk,d,q); sibling s(clk,d,r); endmodule\n')
+        files[1].write_text('module child(input clk,d, output reg q); always @(posedge clk) q<=d; endmodule\n')
+        files[2].write_text('module sibling(input clk,d, output reg q); always @(posedge clk) q<=~d; endmodule\n')
+        out, cache = tmp_path / 'pages', tmp_path / 'cache'
+        first = run_gen(files, 'top', out, cache, '--frontend', 'verilog')
+>       assert first.returncode == 0, first.stderr
+E       AssertionError: argument command: invalid choice: 'gen' (choose from 'elaborate')
+E         
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/home/siddhartha/rtlviz/.venv/bin/python', '-m', 'rtlviz', 'gen', '/home/siddhartha/rtlviz/.rt...tend": null, "fallback_reason": null}\n', stderr="argument command: invalid choice: 'gen' (choose from 'elaborate')\n").returncode
+
+backend/tests/test_generate.py:42: AssertionError
+___________ test_first_failure_has_error_page_without_previous_facts ___________
+
+tmp_path = PosixPath('/home/siddhartha/rtlviz/.rtlviz/p2-cli-red/test_first_failure_has_error_p0')
+
+    def test_first_failure_has_error_page_without_previous_facts(tmp_path):
+        rtl = tmp_path / 'bad.sv'
+        rtl.write_text('module bad(input a;')
+        out = tmp_path / 'pages'
+        run = run_gen([rtl], 'bad', out, tmp_path / 'cache')
+        assert run.returncode != 0
+        data = json.loads(run.stdout)
+>       assert data['based_on_revision'] is None
+E       KeyError: 'based_on_revision'
+
+backend/tests/test_generate.py:66: KeyError
+=========================== short test summary info ============================
+FAILED backend/tests/test_generate.py::test_gen_two_stage_deterministic_and_json
+FAILED backend/tests/test_generate.py::test_failed_child_keeps_old_pages_and_unrelated_sibling_fresh
+FAILED backend/tests/test_generate.py::test_first_failure_has_error_page_without_previous_facts
+3 failed in 0.55s

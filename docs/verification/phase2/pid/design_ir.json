@@ -1,0 +1,2915 @@
+{
+  "top": "red_pitaya_pid_block",
+  "modules": {
+    "red_pitaya_filter_block$red_pitaya_pid_block.pidfilter": {
+      "name": "red_pitaya_filter_block$red_pitaya_pid_block.pidfilter",
+      "base_name": "red_pitaya_filter_block$red_pitaya_pid_block.pidfilter",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 49,
+            "col": 11
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 50,
+            "col": 11
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "set_filter",
+          "direction": "input",
+          "width": 32,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 51,
+            "col": 20
+          },
+          "bits": [
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63
+          ],
+          "left": 31,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "dat_i",
+          "direction": "input",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 52,
+            "col": 35
+          },
+          "bits": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "dat_o",
+          "direction": "output",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 53,
+            "col": 36
+          },
+          "bits": [
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        }
+      ],
+      "parameters": {},
+      "parameter_source": "unavailable",
+      "registers": [],
+      "instances": [
+        {
+          "name": "genblk2[0].lpf",
+          "module": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[0].lpf",
+          "parameters": {},
+          "connections": {
+            "clk_i": [
+              2
+            ],
+            "filter_on": [
+              39
+            ],
+            "highpass": [
+              38
+            ],
+            "rstn_i": [
+              3
+            ],
+            "shift": [
+              32,
+              33,
+              34,
+              35,
+              36,
+              "0"
+            ],
+            "signal_i": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17
+            ],
+            "signal_o": [
+              64,
+              65,
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73,
+              74,
+              75,
+              76,
+              77
+            ]
+          },
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 76,
+            "col": 3
+          },
+          "blackbox": false,
+          "reason": null
+        },
+        {
+          "name": "genblk2[1].lpf",
+          "module": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[1].lpf",
+          "parameters": {},
+          "connections": {
+            "clk_i": [
+              2
+            ],
+            "filter_on": [
+              47
+            ],
+            "highpass": [
+              46
+            ],
+            "rstn_i": [
+              3
+            ],
+            "shift": [
+              40,
+              41,
+              42,
+              43,
+              44,
+              "0"
+            ],
+            "signal_i": [
+              64,
+              65,
+              66,
+              67,
+              68,
+              69,
+              70,
+              71,
+              72,
+              73,
+              74,
+              75,
+              76,
+              77
+            ],
+            "signal_o": [
+              78,
+              79,
+              80,
+              81,
+              82,
+              83,
+              84,
+              85,
+              86,
+              87,
+              88,
+              89,
+              90,
+              91
+            ]
+          },
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 76,
+            "col": 3
+          },
+          "blackbox": false,
+          "reason": null
+        },
+        {
+          "name": "genblk2[2].lpf",
+          "module": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[2].lpf",
+          "parameters": {},
+          "connections": {
+            "clk_i": [
+              2
+            ],
+            "filter_on": [
+              55
+            ],
+            "highpass": [
+              54
+            ],
+            "rstn_i": [
+              3
+            ],
+            "shift": [
+              48,
+              49,
+              50,
+              51,
+              52,
+              "0"
+            ],
+            "signal_i": [
+              78,
+              79,
+              80,
+              81,
+              82,
+              83,
+              84,
+              85,
+              86,
+              87,
+              88,
+              89,
+              90,
+              91
+            ],
+            "signal_o": [
+              92,
+              93,
+              94,
+              95,
+              96,
+              97,
+              98,
+              99,
+              100,
+              101,
+              102,
+              103,
+              104,
+              105
+            ]
+          },
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 76,
+            "col": 3
+          },
+          "blackbox": false,
+          "reason": null
+        },
+        {
+          "name": "genblk2[3].lpf",
+          "module": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[3].lpf",
+          "parameters": {},
+          "connections": {
+            "clk_i": [
+              2
+            ],
+            "filter_on": [
+              63
+            ],
+            "highpass": [
+              62
+            ],
+            "rstn_i": [
+              3
+            ],
+            "shift": [
+              56,
+              57,
+              58,
+              59,
+              60,
+              "0"
+            ],
+            "signal_i": [
+              92,
+              93,
+              94,
+              95,
+              96,
+              97,
+              98,
+              99,
+              100,
+              101,
+              102,
+              103,
+              104,
+              105
+            ],
+            "signal_o": [
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31
+            ]
+          },
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+            "line": 76,
+            "col": 3
+          },
+          "blackbox": false,
+          "reason": null
+        }
+      ],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+        "line": 41,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v"
+      ],
+      "error": null
+    },
+    "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[0].lpf": {
+      "name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[0].lpf",
+      "base_name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[0].lpf",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 48,
+            "col": 11
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 49,
+            "col": 11
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "shift",
+          "direction": "input",
+          "width": 6,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 50,
+            "col": 25
+          },
+          "bits": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "left": 5,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "filter_on",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 51,
+            "col": 11
+          },
+          "bits": [
+            10
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "highpass",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 52,
+            "col": 11
+          },
+          "bits": [
+            11
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_i",
+          "direction": "input",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 53,
+            "col": 36
+          },
+          "bits": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_o",
+          "direction": "output",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 54,
+            "col": 36
+          },
+          "bits": [
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        }
+      ],
+      "parameters": {},
+      "parameter_source": "unavailable",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$350",
+          "q": "y",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$351",
+          "q": "delta",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+        "line": 41,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v"
+      ],
+      "error": null
+    },
+    "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[1].lpf": {
+      "name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[1].lpf",
+      "base_name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[1].lpf",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 48,
+            "col": 11
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 49,
+            "col": 11
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "shift",
+          "direction": "input",
+          "width": 6,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 50,
+            "col": 25
+          },
+          "bits": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "left": 5,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "filter_on",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 51,
+            "col": 11
+          },
+          "bits": [
+            10
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "highpass",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 52,
+            "col": 11
+          },
+          "bits": [
+            11
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_i",
+          "direction": "input",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 53,
+            "col": 36
+          },
+          "bits": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_o",
+          "direction": "output",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 54,
+            "col": 36
+          },
+          "bits": [
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        }
+      ],
+      "parameters": {},
+      "parameter_source": "unavailable",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$348",
+          "q": "y",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$349",
+          "q": "delta",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+        "line": 41,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v"
+      ],
+      "error": null
+    },
+    "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[2].lpf": {
+      "name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[2].lpf",
+      "base_name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[2].lpf",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 48,
+            "col": 11
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 49,
+            "col": 11
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "shift",
+          "direction": "input",
+          "width": 6,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 50,
+            "col": 25
+          },
+          "bits": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "left": 5,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "filter_on",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 51,
+            "col": 11
+          },
+          "bits": [
+            10
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "highpass",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 52,
+            "col": 11
+          },
+          "bits": [
+            11
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_i",
+          "direction": "input",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 53,
+            "col": 36
+          },
+          "bits": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_o",
+          "direction": "output",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 54,
+            "col": 36
+          },
+          "bits": [
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        }
+      ],
+      "parameters": {},
+      "parameter_source": "unavailable",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$346",
+          "q": "y",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$347",
+          "q": "delta",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+        "line": 41,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v"
+      ],
+      "error": null
+    },
+    "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[3].lpf": {
+      "name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[3].lpf",
+      "base_name": "red_pitaya_lpf_block$red_pitaya_pid_block.pidfilter.genblk2[3].lpf",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 48,
+            "col": 11
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 49,
+            "col": 11
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "shift",
+          "direction": "input",
+          "width": 6,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 50,
+            "col": 25
+          },
+          "bits": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "left": 5,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "filter_on",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 51,
+            "col": 11
+          },
+          "bits": [
+            10
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "highpass",
+          "direction": "input",
+          "width": 1,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 52,
+            "col": 11
+          },
+          "bits": [
+            11
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_i",
+          "direction": "input",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 53,
+            "col": 36
+          },
+          "bits": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        },
+        {
+          "name": "signal_o",
+          "direction": "output",
+          "width": 14,
+          "signed": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 54,
+            "col": 36
+          },
+          "bits": [
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": null
+        }
+      ],
+      "parameters": {},
+      "parameter_source": "unavailable",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$344",
+          "q": "y",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            263,
+            264,
+            265,
+            266,
+            267,
+            268,
+            269,
+            270,
+            271,
+            272,
+            273,
+            274,
+            275,
+            276,
+            277,
+            278,
+            279,
+            280,
+            281,
+            282,
+            283,
+            284,
+            285,
+            286,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$345",
+          "q": "delta",
+          "width": 38,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "38'b00000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+            "line": 103,
+            "col": 1
+          },
+          "q_bits": [
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v",
+        "line": 41,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v"
+      ],
+      "error": null
+    },
+    "red_pitaya_pid_block": {
+      "name": "red_pitaya_pid_block",
+      "base_name": "red_pitaya_pid_block",
+      "ports": [
+        {
+          "name": "clk_i",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 82,
+            "col": 26
+          },
+          "bits": [
+            2
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "rstn_i",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 83,
+            "col": 26
+          },
+          "bits": [
+            3
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "sync_i",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 84,
+            "col": 26
+          },
+          "bits": [
+            4
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "dat_i",
+          "direction": "input",
+          "width": 14,
+          "signed": true,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 85,
+            "col": 32
+          },
+          "bits": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "dat_o",
+          "direction": "output",
+          "width": 14,
+          "signed": true,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 86,
+            "col": 32
+          },
+          "bits": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "diff_dat_i",
+          "direction": "input",
+          "width": 14,
+          "signed": true,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 87,
+            "col": 32
+          },
+          "bits": [
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "diff_dat_o",
+          "direction": "output",
+          "width": 14,
+          "signed": true,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 88,
+            "col": 32
+          },
+          "bits": [
+            47,
+            48,
+            49,
+            50,
+            51,
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60
+          ],
+          "left": 13,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "addr",
+          "direction": "input",
+          "width": 16,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 91,
+            "col": 26
+          },
+          "bits": [
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67,
+            68,
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76
+          ],
+          "left": 15,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "wen",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 92,
+            "col": 26
+          },
+          "bits": [
+            77
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "ren",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 93,
+            "col": 26
+          },
+          "bits": [
+            78
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "ack",
+          "direction": "output",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 94,
+            "col": 20
+          },
+          "bits": [
+            79
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "rdata",
+          "direction": "output",
+          "width": 32,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 95,
+            "col": 26
+          },
+          "bits": [
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111
+          ],
+          "left": 31,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "wdata",
+          "direction": "input",
+          "width": 32,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 96,
+            "col": 26
+          },
+          "bits": [
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118,
+            119,
+            120,
+            121,
+            122,
+            123,
+            124,
+            125,
+            126,
+            127,
+            128,
+            129,
+            130,
+            131,
+            132,
+            133,
+            134,
+            135,
+            136,
+            137,
+            138,
+            139,
+            140,
+            141,
+            142,
+            143
+          ],
+          "left": 31,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        }
+      ],
+      "parameters": {
+        "ARBITRARY_SATURATION": "1",
+        "DERIVATIVE": "0",
+        "DSR": "10",
+        "FILTERMINBW": "10",
+        "FILTERSHIFTBITS": "5",
+        "FILTERSTAGES": "4",
+        "GAINBITS": "24",
+        "ISR": "32",
+        "PSR": "12"
+      },
+      "parameter_source": "pyslang elaboration provenance",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$352",
+          "q": "ack",
+          "width": 1,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "none",
+          "reset_net": null,
+          "reset_value": null,
+          "reset_active": null,
+          "enable": "rstn_i",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            79
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$353",
+          "q": "rdata",
+          "width": 32,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "none",
+          "reset_net": null,
+          "reset_value": null,
+          "reset_active": null,
+          "enable": "rstn_i",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            80,
+            81,
+            82,
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            94,
+            95,
+            96,
+            97,
+            98,
+            99,
+            100,
+            101,
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$355",
+          "q": "set_sp",
+          "width": 14,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "14'b00000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$360",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520,
+            521,
+            522,
+            523,
+            524,
+            525,
+            526,
+            527
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$363",
+          "q": "set_ival",
+          "width": 16,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "16'b0000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$368",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            791,
+            792,
+            793,
+            794,
+            795,
+            796,
+            797,
+            798,
+            799,
+            800,
+            801,
+            802,
+            803,
+            804,
+            805,
+            806
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$370",
+          "q": "ival_write",
+          "width": 1,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "1'b0",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            808
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$372",
+          "q": "pause_pid_on_sync",
+          "width": 3,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "3'b111",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$377",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            145,
+            478,
+            813
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$380",
+          "q": "enable_differential_mode",
+          "width": 1,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "1'b0",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$385",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            816
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$388",
+          "q": "set_kp",
+          "width": 24,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "24'b000000000000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$393",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            558,
+            559,
+            560,
+            561,
+            562,
+            563,
+            564,
+            565,
+            566,
+            567,
+            568,
+            569,
+            570,
+            571,
+            572,
+            573,
+            574,
+            575,
+            576,
+            577,
+            578,
+            579,
+            580,
+            581
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$396",
+          "q": "set_ki",
+          "width": 24,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "24'b000000000000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$401",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            660,
+            661,
+            662,
+            663,
+            664,
+            665,
+            666,
+            667,
+            668,
+            669,
+            670,
+            671,
+            672,
+            673,
+            674,
+            675,
+            676,
+            677,
+            678,
+            679,
+            680,
+            681,
+            682,
+            683
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$404",
+          "q": "set_kd",
+          "width": 24,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "24'b000000000000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$409",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            892,
+            893,
+            894,
+            895,
+            896,
+            897,
+            898,
+            899,
+            900,
+            901,
+            902,
+            903,
+            904,
+            905,
+            906,
+            907,
+            908,
+            909,
+            910,
+            911,
+            912,
+            913,
+            914,
+            915
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$412",
+          "q": "set_filter",
+          "width": 32,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "32'b00000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$417",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            949,
+            950,
+            951,
+            952,
+            953,
+            954,
+            955,
+            956,
+            957,
+            958,
+            959,
+            960,
+            961,
+            962,
+            963,
+            964,
+            965,
+            966,
+            967,
+            968,
+            969,
+            970,
+            971,
+            972,
+            973,
+            974,
+            975,
+            976,
+            977,
+            978,
+            979,
+            980
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$420",
+          "q": "out_max",
+          "width": 14,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "14'b01111111111111",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$425",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            439,
+            440,
+            441,
+            442,
+            443,
+            444,
+            445,
+            446,
+            447,
+            448,
+            449,
+            450,
+            451,
+            452
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$428",
+          "q": "out_min",
+          "width": 14,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "14'b10000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:230:make_patterns_logic$433",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 119,
+            "col": 1
+          },
+          "q_bits": [
+            454,
+            455,
+            456,
+            457,
+            458,
+            459,
+            460,
+            461,
+            462,
+            463,
+            464,
+            465,
+            466,
+            467
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$435",
+          "q": "error",
+          "width": 15,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "15'b000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 197,
+            "col": 1
+          },
+          "q_bits": [
+            543,
+            544,
+            545,
+            546,
+            547,
+            548,
+            549,
+            550,
+            551,
+            552,
+            553,
+            554,
+            555,
+            556,
+            557
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$436",
+          "q": "kp_reg",
+          "width": 27,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "$auto$simple.cc:254:combine_resets$439",
+          "reset_value": "27'b000000000000000000000000000",
+          "reset_active": 1,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 218,
+            "col": 1
+          },
+          "q_bits": [
+            353,
+            354,
+            355,
+            356,
+            357,
+            358,
+            359,
+            360,
+            361,
+            362,
+            363,
+            364,
+            365,
+            366,
+            367,
+            368,
+            369,
+            370,
+            371,
+            372,
+            373,
+            374,
+            375,
+            376,
+            377,
+            378,
+            379
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$441",
+          "q": "ki_mult",
+          "width": 40,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "40'b0000000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 242,
+            "col": 1
+          },
+          "q_bits": [
+            147,
+            148,
+            149,
+            150,
+            151,
+            152,
+            153,
+            154,
+            155,
+            156,
+            157,
+            158,
+            159,
+            160,
+            161,
+            162,
+            163,
+            164,
+            165,
+            166,
+            167,
+            168,
+            169,
+            170,
+            171,
+            172,
+            173,
+            174,
+            175,
+            176,
+            177,
+            178,
+            179,
+            180,
+            181,
+            182,
+            183,
+            184,
+            185,
+            186
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$443",
+          "q": "int_reg[46:0]",
+          "width": 47,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "47'b00000000000000000000000000000000000000000000000",
+          "reset_active": 0,
+          "enable": "$auto$simple.cc:213:make_patterns_logic$444",
+          "enable_active": 1,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 242,
+            "col": 1
+          },
+          "q_bits": [
+            187,
+            188,
+            189,
+            190,
+            191,
+            192,
+            193,
+            194,
+            195,
+            196,
+            197,
+            198,
+            199,
+            200,
+            201,
+            202,
+            203,
+            204,
+            205,
+            206,
+            207,
+            208,
+            209,
+            210,
+            211,
+            212,
+            213,
+            214,
+            215,
+            216,
+            217,
+            218,
+            219,
+            220,
+            221,
+            222,
+            223,
+            224,
+            225,
+            226,
+            227,
+            228,
+            229,
+            230,
+            231,
+            232,
+            233
+          ],
+          "enabled": true
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$446",
+          "q": "int_reg[47]",
+          "width": 1,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "1'b0",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 242,
+            "col": 1
+          },
+          "q_bits": [
+            234
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$447",
+          "q": "pid_out",
+          "width": 14,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rstn_i",
+          "reset_value": "14'b00000000000000",
+          "reset_active": 0,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 311,
+            "col": 1
+          },
+          "q_bits": [
+            425,
+            426,
+            427,
+            428,
+            429,
+            430,
+            431,
+            432,
+            433,
+            434,
+            435,
+            436,
+            437,
+            438
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$driver$genblk2.out_buffer",
+          "q": "dat_o",
+          "width": 14,
+          "clock": "clk_i",
+          "edge": "pos",
+          "reset_kind": "none",
+          "reset_net": null,
+          "reset_value": null,
+          "reset_active": null,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 333,
+            "col": 3
+          },
+          "q_bits": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [
+        {
+          "name": "pidfilter",
+          "module": "red_pitaya_filter_block$red_pitaya_pid_block.pidfilter",
+          "parameters": {},
+          "connections": {
+            "clk_i": [
+              2
+            ],
+            "dat_i": [
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ],
+            "dat_o": [
+              47,
+              48,
+              49,
+              50,
+              51,
+              52,
+              53,
+              54,
+              55,
+              56,
+              57,
+              58,
+              59,
+              60
+            ],
+            "rstn_i": [
+              3
+            ],
+            "set_filter": [
+              949,
+              950,
+              951,
+              952,
+              953,
+              954,
+              955,
+              956,
+              957,
+              958,
+              959,
+              960,
+              961,
+              962,
+              963,
+              964,
+              965,
+              966,
+              967,
+              968,
+              969,
+              970,
+              971,
+              972,
+              973,
+              974,
+              975,
+              976,
+              977,
+              978,
+              979,
+              980
+            ]
+          },
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+            "line": 183,
+            "col": 3
+          },
+          "blackbox": false,
+          "reason": null
+        }
+      ],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+        "line": 64,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v"
+      ],
+      "error": null
+    }
+  },
+  "based_on_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+  "current_revision": "48a8aabdb43ccc6676137cd761c15fe521d268611da9c8469bdc08d29161217d",
+  "frontend": "slang",
+  "requested_frontend": "auto",
+  "warnings": [],
+  "scope": "full",
+  "status": "fresh",
+  "changed_files": [],
+  "split_results": [],
+  "fallback_reason": null,
+  "input_manifest": {
+    "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v": "f7d944b920a94ec0ea85c081809262c55b524c0164d251fa61f203093e1329ac",
+    "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v": "d143c235fdef90d09d9c2aaa017c1437c73ccfe19e128309ddab213a44ca5673",
+    "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v": "b8e5479fcb0cd7737a04bcd58d5df9a7cb326a3920c8c3d9744080d4ebf28234"
+  },
+  "semantic_request": {
+    "files": [
+      "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v",
+      "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_filter_block.v",
+      "/home/siddhartha/rtlviz/examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_lpf_block.v"
+    ],
+    "top": "red_pitaya_pid_block",
+    "scope": "full",
+    "analyzer": "0.1.1",
+    "frontend": "auto",
+    "include_dirs": [],
+    "stubs": [],
+    "params": {},
+    "defines": {},
+    "split_modules": {},
+    "xilinx": false
+  },
+  "config_snapshot": {}
+}

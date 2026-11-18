@@ -419,17 +419,12 @@ Work in the **build order** below, not in phase-number order. Phase numbers are 
 
 ### Phase 1: Toolchain and frontend
 
-Implementation status (2026-11-06): primary WSL checkout and toolchain installed;
-frontend, JSON CLI, YAML config, semantic cache and approved whole-design auto
-fallback implemented; PID acceptance passes. Decision 22 approves a PyRPL split:
-verilog parent with a generated signature-only PWM stub, and separate slang
-analysis of original PWM children by distinct parameterization.
-
-The scoped Phase 1 gate passed in Ubuntu WSL. The 19 selected acceptance
-tests, 14 v1 tiny source elaborations, PID and the full configured PyRPL split
-passed. The wider suite has two known width failures when slang is primary,
-including auto selecting slang. See docs/phase-1-progress.md for commands and
-evidence. Stop here for review before Phase 2.
+Implementation status: Phase 1 accepted and committed as `782c21f`.
+P1-KI-01 was subsequently fixed in `31f2ff8` with the width-disagreement guard
+retained. The post-fix Phase 1 suite recorded 22 passing tests; earlier acceptance
+and failure logs remain historical evidence in docs/phase-1-progress.md.
+Phase 2 is authorized but incomplete. See docs/progress-report.md for current
+saved work and the mandatory review stop before Phase 3.
 
 - Install and verify OSS CAD Suite (section 3).
 - Write `yosys/script.ys.j2`:
@@ -455,6 +450,10 @@ write_json {{out}}
 - **Accept [v1]:** tiny, `red_pitaya_pid_block.v` (with its filter block or a blackbox), and the stock PyRPL top with the Decision 22 PWM split pass acceptance. Results include `$mul`, `$sdff`/`$dff` and `$pmux` where applicable; repeated runs hit the cache, parameter-distinct PWM children are analyzed separately, instances with identical parameters share analysis, and all split-derived results disclose design-in-parts frontend provenance.
 
 ### Phase 2: IR and inventory pages
+
+Current status: accepted 2026-11-18 (delegated reviewer). 59 tests pass in WSL;
+PID/two_stage review pages and evidence are in docs/verification/phase2/.
+
 
 - `loader.py`: Yosys JSON → IR (section 6), including `src` parsing and `$paramod` names.
 - `regs.py`: map `$dff`, `$adff`, `$sdff`, `$dffe`, `$sdffe`, `$adffe` to `Reg` with clock, edge, reset kind/value and enable.
@@ -1102,11 +1101,12 @@ are separately analyzed, identical parameters share analysis, and provenance is
 retained. The split acceptance configuration is verilog primary with a slang
 child, as in Decision 22's fixture pair and PyRPL config. Supplemental tests of
 slang/auto as the primary reader are not additional Phase 1 release gates. Their
-known parameter-width failure P1-KI-01 stays visible in the broad regression run
-and docs/phase-1-progress.md; this does not claim those configurations work or
-remove them from the configured split feature's intended scope. This gate
+former parameter-width failure P1-KI-01 was fixed in `31f2ff8`; both variants now
+pass in the recorded post-fix suite. The original failure remains documented in
+docs/phase-1-progress.md for provenance. This gate
 classification follows the user's instruction to record nonlisted failures
-without blocking Phase 1. Stop for user review before starting Phase 2.
+without blocking Phase 1. The user accepted Phase 1 and authorized Phase 2; the next review gate is the
+PID and two_stage inventory pages before Phase 3.
 
 ## 10. Testing and validation
 

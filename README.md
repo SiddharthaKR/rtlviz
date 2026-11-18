@@ -39,7 +39,8 @@ live under `tests/golden/v2/` and are excluded from v1.
 
 See `docs/phase-1-progress.md` for verification evidence and outstanding blockers.
 
-Phase 1 acceptance passes with the configured Verilog-primary/slang-child split.
-The broader slang/auto-primary split tests retain known issue P1-KI-01; see
-`docs/phase-1-progress.md` for exact commands, failures, and acceptance scope.
-Phase 2 is awaiting user review.
+Phase 1 is accepted and committed (`782c21f`). P1-KI-01 is fixed in `31f2ff8`;
+the post-fix Phase 1 suite recorded 22 passing tests. Phase 2 (IR and Markdown
+inventory pages, `rtlviz gen`) is accepted: 59 tests pass in WSL, and the PID and
+two_stage review pages are in `docs/verification/phase2/`. See
+[the current progress report](docs/progress-report.md).

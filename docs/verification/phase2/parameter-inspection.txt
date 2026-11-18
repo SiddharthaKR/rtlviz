@@ -1,0 +1,27 @@
+Reviewer-reported failure: test_two_stage_inventory received parameters={}.
+Reviewer suite result before this fix: 1 failed, 42 passed, 1 skipped.
+
+Inspected on Windows with PowerShell ConvertFrom-Json (no Python execution):
+.rtlviz/cache/255485235335c69a4a006ef5fa3241e4ea287e8c554cffe0e7ebb2d23f556dce.json
+
+modules.two_stage keys: attributes, ports, cells, netnames
+parameter_default_values: absent
+attributes:
+  top: "00000000000000000000000000000001"
+  src: "examples/tiny/two_stage.sv:1.8"
+
+Matching .metadata.json:
+  frontend: slang
+  requested_frontend: auto
+  recipe.top: two_stage
+  recipe.params: {}
+  recipe.defines: {}
+  recipe.files: [/mnt/c/Users/siddh/Documents/Personal/RTLVIZ/examples/tiny/two_stage.sv]
+
+Neither artifact records W's default value. Port/register widths are not used
+to infer it. Supplementary pyslang parameter evaluation at elaboration time
+records source-evaluated values in revision-matched frontend metadata instead.
+The renderer remains unchanged. Existing caches are invalidated through the
+slang recipe's parameter_inventory helper fingerprint.
+
+Tests after the fix: not run here; WSL is unavailable. Reviewer rerun required.

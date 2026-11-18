@@ -2,6 +2,13 @@
 
 ## Current status
 
+Phase 1 was accepted and committed as `782c21f`. P1-KI-01 was resolved and committed
+as `31f2ff8`, with 22 tests passing in the post-fix run. Phase 2 is authorized but
+incomplete. [Current progress](progress-report.md) is the status source of truth;
+the earlier acceptance snapshot below is retained as history.
+
+## Historical acceptance snapshot
+
 Phase 1 acceptance is complete under Decision 22 / PLAN.md §9.10 and the user's
 explicit non-blocking treatment of additional slang/auto-primary checks.
 Stopped for user review before Phase 2. No inventory pages or timing analysis
@@ -126,7 +133,7 @@ as part of this acceptance/release-consistency pass.
   rewriting or behavioral substitute is permitted.
 - Ruling: the new repo already has a `phase-1` branch; no separate worktree needed.
 
-## Review boundary and follow-up
+## Historical review boundary (superseded by the follow-up below)
 
 No Phase 2 work has started. Rendering inventory/child pages, timing kinds and
 path diagrams are later-phase work; Phase 1 supplies their netlists/provenance.

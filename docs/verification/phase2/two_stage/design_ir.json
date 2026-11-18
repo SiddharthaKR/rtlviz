@@ -1,0 +1,336 @@
+{
+  "top": "two_stage",
+  "modules": {
+    "two_stage": {
+      "name": "two_stage",
+      "base_name": "two_stage",
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 2,
+            "col": 26
+          },
+          "bits": [
+            35
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 2,
+            "col": 31
+          },
+          "bits": [
+            68
+          ],
+          "left": 0,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "x",
+          "direction": "input",
+          "width": 16,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 3,
+            "col": 26
+          },
+          "bits": [
+            69,
+            70,
+            71,
+            72,
+            73,
+            74,
+            75,
+            76,
+            77,
+            78,
+            79,
+            80,
+            81,
+            82,
+            83,
+            84
+          ],
+          "left": 15,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "y",
+          "direction": "input",
+          "width": 16,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 3,
+            "col": 29
+          },
+          "bits": [
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50,
+            51
+          ],
+          "left": 15,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "z",
+          "direction": "input",
+          "width": 16,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 3,
+            "col": 32
+          },
+          "bits": [
+            52,
+            53,
+            54,
+            55,
+            56,
+            57,
+            58,
+            59,
+            60,
+            61,
+            62,
+            63,
+            64,
+            65,
+            66,
+            67
+          ],
+          "left": 15,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        },
+        {
+          "name": "b",
+          "direction": "output",
+          "width": 33,
+          "signed": false,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 4,
+            "col": 26
+          },
+          "bits": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34
+          ],
+          "left": 32,
+          "right": 0,
+          "signed_source": "pyslang elaboration provenance"
+        }
+      ],
+      "parameters": {
+        "W": "16"
+      },
+      "parameter_source": "pyslang elaboration provenance",
+      "registers": [
+        {
+          "id": "$auto$ff.cc:337:slice$7",
+          "q": "b",
+          "width": 33,
+          "clock": "clk",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rst",
+          "reset_value": "33'b000000000000000000000000000000000",
+          "reset_active": 1,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 7,
+            "col": 3
+          },
+          "q_bits": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34
+          ],
+          "enabled": false
+        },
+        {
+          "id": "$auto$ff.cc:337:slice$8",
+          "q": "a",
+          "width": 17,
+          "clock": "clk",
+          "edge": "pos",
+          "reset_kind": "sync",
+          "reset_net": "rst",
+          "reset_value": "17'b00000000000000000",
+          "reset_active": 1,
+          "enable": null,
+          "enable_active": null,
+          "src": {
+            "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+            "line": 7,
+            "col": 3
+          },
+          "q_bits": [
+            102,
+            103,
+            104,
+            105,
+            106,
+            107,
+            108,
+            109,
+            110,
+            111,
+            112,
+            113,
+            114,
+            115,
+            116,
+            117,
+            118
+          ],
+          "enabled": false
+        }
+      ],
+      "instances": [],
+      "src": {
+        "file": "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv",
+        "line": 1,
+        "col": 8
+      },
+      "blackbox": false,
+      "warnings": [],
+      "frontend": "slang",
+      "requested_frontend": "auto",
+      "parent_type": null,
+      "status": "fresh",
+      "based_on_revision": "472b2b9bb3ecd1aea7f1f9b90db0ef5fa9f12b42d7c30b3459dc01fdbb132afa",
+      "current_revision": "472b2b9bb3ecd1aea7f1f9b90db0ef5fa9f12b42d7c30b3459dc01fdbb132afa",
+      "changed_files": [],
+      "elaboration_inputs": [
+        "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv"
+      ],
+      "error": null
+    }
+  },
+  "based_on_revision": "472b2b9bb3ecd1aea7f1f9b90db0ef5fa9f12b42d7c30b3459dc01fdbb132afa",
+  "current_revision": "472b2b9bb3ecd1aea7f1f9b90db0ef5fa9f12b42d7c30b3459dc01fdbb132afa",
+  "frontend": "slang",
+  "requested_frontend": "auto",
+  "warnings": [],
+  "scope": "full",
+  "status": "fresh",
+  "changed_files": [],
+  "split_results": [],
+  "fallback_reason": null,
+  "input_manifest": {
+    "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv": "79fe452e32faec4f6cce3444df7b077077e8b3f1e447bb7a6110d34e41171072"
+  },
+  "semantic_request": {
+    "files": [
+      "/home/siddhartha/rtlviz/examples/tiny/two_stage.sv"
+    ],
+    "top": "two_stage",
+    "scope": "full",
+    "analyzer": "0.1.1",
+    "frontend": "auto",
+    "include_dirs": [],
+    "stubs": [],
+    "params": {},
+    "defines": {},
+    "split_modules": {},
+    "xilinx": false
+  },
+  "config_snapshot": {}
+}

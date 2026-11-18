@@ -8,8 +8,10 @@ Network is off; no writes outside the repo. Use repository-local temp/cache path
 
 Phase 1 accepted and committed as 782c21f. P1-KI-01 resolved by scoped hierarchy
 -keep_portwidths; the independent width-disagreement guard MUST remain.
-Current work: Phase 2 IR and inventory pages. User explicitly authorized it.
-Stop after generating PID and two_stage pages for user review before Phase 3.
+Phase 2 (IR + inventory pages) accepted 2026-11-18 by the delegated reviewer.
+Review mode (user, 2026-11-18): Codex implements, Claude reviews and verifies each
+phase gate unsupervised; follow v1 build order P3, P5a, P4, P5b, P7, P13.
+Each phase still ends with its acceptance checks passing and a written report.
 v1 is M1 visual core.
 Keep Python backend logic independent of the future thin VS Code extension.
 Never invent connectivity or silently implement deferred v2 claims.
@@ -27,4 +29,5 @@ v1 golden discovery excludes tests/golden/v2. V2 specs are not v1 assertions.
 
 Checks: .venv/bin/python -m pytest backend/tests
 Frontend: .venv/bin/python -m rtlviz elaborate <files...> --top <module>
-Progress/rulings: docs/phase-1-progress.md.
+Current progress: docs/progress-report.md.
+Historical evidence/rulings: docs/phase-1-progress.md.

@@ -142,6 +142,9 @@ def _elaborate_once(
                   slang=file_hash(plugin) if frontend == 'slang' and plugin.exists() else
                         (slang.stdout if slang is not None else None),
                   analyzer=ANALYZER_VERSION, script=file_hash(template_file))
+    if frontend == 'slang':
+        # Invalidate pre-inventory caches that omitted resolved top parameters.
+        recipe['parameter_inventory'] = file_hash(Path(__file__).with_name('parameters.py'))
     warnings = ((f'elaborated with read_verilog (slang failed: {fallback_reason})',)
                 if fallback_reason else ())
     # Conservative include inventory catches additions/shadowing as well as edits.
@@ -163,13 +166,14 @@ def _elaborate_once(
             if revision == saved['revision'] and netlist.exists():
                 json.loads(netlist.read_text())
                 return Elaboration(netlist, revision, True, frontend, cache_dir / f'{revision}.log',
-                                   requested_frontend, fallback_reason, warnings)
+                                   requested_frontend, fallback_reason, tuple(saved.get('warnings', warnings)))
         except (OSError, ValueError, KeyError):
             pass
     with tempfile.TemporaryDirectory(prefix='rtlviz-', dir=cache_dir) as temp:
         work = Path(temp)
         output, depfile = work / 'netlist.json', work / 'deps.mk'
         options = []
+        parameter_libraries = []
         for directory in includes:
             options.extend(['-I', quote(directory)]) if frontend == 'slang' else options.append('-I' + quote(directory))
         for key, value in sorted(defines.items()):
@@ -181,6 +185,7 @@ def _elaborate_once(
                 names, declarations = blackbox_interfaces(library)
                 interface = work / f'library-{number}.sv'
                 interface.write_text(declarations)
+                parameter_libraries.append(interface)
                 options.extend(['-v', quote(interface)])
                 for name in names:
                     options.extend(['--blackboxed-module', name])
@@ -203,7 +208,14 @@ def _elaborate_once(
             failure = cache_dir / 'last-error.log'
             failure.write_text(log)
             raise FrontendError(log[-12000:])
-        json.loads(output.read_text())
+        raw = json.loads(output.read_text())
+        module_parameters = {}
+        if frontend == 'slang':
+            from .parameters import top_parameters
+            module_parameters, parameter_warnings = top_parameters(
+                files, top=top, include_dirs=includes, defines=defines,
+                params=params, libraries=parameter_libraries)
+            warnings += parameter_warnings
         if any(file_hash(Path(p)) != h for p, h in before.items()):
             raise FrontendError('RTL inputs changed during elaboration; retry')
         dependencies = set(candidates)
@@ -222,6 +234,7 @@ def _elaborate_once(
         os.replace(output, netlist)
         logfile.write_text(log)
         record = dict(revision=revision, recipe=recipe, dependencies=manifest,
+                      module_parameters=module_parameters,
                       frontend=frontend, requested_frontend=requested_frontend,
                       fallback_reason=fallback_reason, warnings=warnings)
         (cache_dir / f'{revision}.metadata.json').write_text(json.dumps(record, indent=2, sort_keys=True))
