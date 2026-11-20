@@ -7,8 +7,10 @@ import { moduleAtLine, moduleDeclarations } from './codelens';
 import { LatestRun } from './scheduler';
 import { extendMarkdownIt, previews } from './preview';
 import type { PreviewState } from './preview';
+import { selectedSignal, tracePorts } from './queries';
+import type { QueryOptions } from './backend';
 
-interface Selection { root: vscode.WorkspaceFolder; source: vscode.Uri; module?: string; all: boolean }
+interface Selection { root: vscode.WorkspaceFolder; source: vscode.Uri; module?: string; all: boolean; query?: QueryOptions }
 interface JobResult { result: CliResult; selection: Selection }
 const isRtl = (uri: vscode.Uri) => /\.(?:sv|v|svh|vh)$/i.test(uri.path);
 
@@ -109,7 +111,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     if (s.all && !hasConfig) {
       throw new Error('Generate All requires workspace-root rtlviz.yaml with files and top. Use Show Architecture for a standalone module.');
     }
-    return { config: hasConfig ? configFile : undefined,
+    return { query: s.query, config: hasConfig ? configFile : undefined,
       files: hasConfig ? undefined : [s.source.fsPath], module: s.all ? undefined : s.module,
       outDir: outDir(s), yosysPath: settings.get<string>('yosysPath', 'yosys'),
       maxDiagramNodes: settings.get<number>('maxDiagramNodes', 30) };
@@ -143,6 +145,39 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     return { primary: s.all && names.includes('index.md') ? path.join(directory, 'index.md') : undefined, basedOn: null };
   };
   let commandVersion = 0;
+  const queryCommand = async (kind: 'path' | 'cone' | 'load') => {
+    const editor = vscode.window.activeTextEditor;
+    const root = editor && vscode.workspace.getWorkspaceFolder(editor.document.uri);
+    if (!editor || !root || !isRtl(editor.document.uri)) { throw new Error('Open an RTL file in a workspace.'); }
+    if (editor.document.isDirty) { throw new Error('Save the RTL file before querying its elaborated signals.'); }
+    const module = moduleAtLine(editor.document.getText(), editor.selection.active.line)?.name;
+    if (!module) { throw new Error('Place the cursor inside a module.'); }
+    const version = ++commandVersion;
+    runner.cancel();
+    await runner.whenIdle();
+    if (version !== commandVersion) { return; }
+    const next: Selection = { root, source: editor.document.uri, module, all: false };
+    if (kind === 'path') {
+      const controller = new AbortController();
+      context.subscriptions.push({ dispose: () => controller.abort() });
+      const result = await runBackend(config(next.source).get<string>('pythonPath', 'python'),
+        { ...await optionsFor(next), query: { kind: 'path', listPorts: true } }, root.uri.fsPath, output, controller.signal);
+      if (version !== commandVersion) { return; }
+      if (result.status === 'error') { throw new Error(result.message); }
+      const query = await tracePorts(result.ports ?? [], async (ports, title) => {
+        if (version !== commandVersion) { return undefined; }
+        return vscode.window.showQuickPick(ports, { title });
+      });
+      if (!query || version !== commandVersion) { return; }
+      next.query = query;
+    } else {
+      const range = editor.selection.isEmpty ? editor.document.getWordRangeAtPosition(editor.selection.active, /[A-Za-z_$][\w$.]*/) : editor.selection;
+      next.query = { kind, target: selectedSignal(range ? editor.document.getText(range) : '') };
+    }
+    selection = next;
+    changed.clear();
+    submit(next, 0);
+  };
   const choose = async (uri: vscode.Uri | undefined, module: string | undefined, all: boolean) => {
     const document = vscode.window.activeTextEditor?.document;
     const source = uri ?? document?.uri ?? vscode.workspace.workspaceFolders?.[0]?.uri;
@@ -176,6 +211,9 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     command('rtlviz.showOutput', () => { output.show(true); }),
     command('rtlviz.showArchitecture', (uri, module) => choose(uri as vscode.Uri | undefined, module as string | undefined, false)),
     command('rtlviz.generateAll', () => choose(undefined, undefined, true)),
+    command('rtlviz.tracePath', () => queryCommand('path')),
+    command('rtlviz.showDrivers', () => queryCommand('cone')),
+    command('rtlviz.showLoads', () => queryCommand('load')),
     command('rtlviz.openIndex', async () => {
       const source = vscode.window.activeTextEditor?.document.uri ?? selection?.source ?? vscode.workspace.workspaceFolders?.[0]?.uri;
       const root = source && vscode.workspace.getWorkspaceFolder(source);

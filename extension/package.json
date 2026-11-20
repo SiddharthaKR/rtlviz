@@ -25,8 +25,17 @@
       { "command": "rtlviz.showArchitecture", "title": "rtlviz: Show Architecture" },
       { "command": "rtlviz.generateAll", "title": "rtlviz: Generate All" },
       { "command": "rtlviz.openIndex", "title": "rtlviz: Open Index" },
-      { "command": "rtlviz.showOutput", "title": "rtlviz: Show Output" }
+      { "command": "rtlviz.showOutput", "title": "rtlviz: Show Output" },
+      { "command": "rtlviz.tracePath", "title": "rtlviz: Trace path" },
+      { "command": "rtlviz.showDrivers", "title": "rtlviz: Show drivers (cone)" },
+      { "command": "rtlviz.showLoads", "title": "rtlviz: Show loads" }
     ],
+    "menus": {
+      "editor/context": [
+        { "command": "rtlviz.showDrivers", "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/", "group": "rtlviz" },
+        { "command": "rtlviz.showLoads", "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/", "group": "rtlviz" }
+      ]
+    },
     "markdown.markdownItPlugins": true,
     "markdown.previewScripts": ["./media/mermaid.min.js", "./media/preview.js"],
     "configuration": {

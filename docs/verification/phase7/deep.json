@@ -1,0 +1,1 @@
+{"status": "error", "stage": "config", "file": "examples/pyrpl_src/pyrpl/fpga/rtl/red_pitaya_pid_block.v", "line": 0, "disclosures": [], "message": "deep analysis, background refinement and FSM query refinement are unavailable in v1", "frontend": null, "fallback_reason": null}

@@ -7,6 +7,7 @@ export interface Warning {
 }
 export interface CliResult {
   status: 'ok' | 'error';
+  ports?: string[];
   primary?: string;
   pages?: Record<string, string>;
   stale?: boolean;
@@ -29,7 +30,9 @@ export function parseResult(stdout: string, exitCode: number | null): CliResult 
   if (!record(value) || !['ok', 'error'].includes(String(value.status))) {
     throw new Error('Invalid rtlviz JSON status.');
   }
-  if (value.status === 'ok' && (exitCode !== 0 || typeof value.primary !== 'string' ||
+  const portResult = value.status === 'ok' && Array.isArray(value.ports) && value.ports.every(p => typeof p === 'string');
+  if (value.status === 'ok' && portResult && exitCode !== 0) { throw new Error('Port query failed.'); }
+  if (value.status === 'ok' && !portResult && (exitCode !== 0 || typeof value.primary !== 'string' ||
       !record(value.pages) || !Object.values(value.pages).every(p => typeof p === 'string') ||
       value.stale !== false || typeof value.based_on_revision !== 'string' ||
       typeof value.current_revision !== 'string' || !Array.isArray(value.changed_files) ||
@@ -48,6 +51,7 @@ export function parseResult(stdout: string, exitCode: number | null): CliResult 
 }
 
 export interface GenerateOptions {
+  query?: QueryOptions;
   files?: string[];
   module?: string;
   top?: string;
@@ -55,6 +59,12 @@ export interface GenerateOptions {
   outDir: string;
   yosysPath: string;
   maxDiagramNodes: number;
+}
+export interface QueryOptions {
+  kind: 'path' | 'cone' | 'load';
+  source?: string;
+  target?: string;
+  listPorts?: boolean;
 }
 // v1's simple timeout; independent of the five-second PID performance target.
 export const MODULE_TIMEOUT_SECONDS = 60;
@@ -65,12 +75,19 @@ export function buildArgs(options: GenerateOptions): string[] {
   if (!Number.isInteger(options.maxDiagramNodes) || options.maxDiagramNodes < 1) {
     throw new Error('rtlviz.maxDiagramNodes must be a positive integer.');
   }
-  const args = ['-m', 'rtlviz', 'gen'];
+  const args = ['-m', 'rtlviz', options.query?.kind ?? 'gen'];
   if (options.config) { args.push('--config', options.config); }
   if (options.module) { args.push('--module', options.module); }
   if (options.top) { args.push('--top', options.top); }
   args.push('--out', options.outDir, '--yosys', options.yosysPath,
     '--timeout', String(MODULE_TIMEOUT_SECONDS), '--max-diagram-nodes', String(options.maxDiagramNodes));
+  const query = options.query;
+  if (query?.listPorts) { args.push('--list-ports'); }
+  else if (query) {
+    if (!query.target || (query.kind === 'path' && !query.source)) { throw new Error('Select query endpoints.'); }
+    if (query.kind === 'path') { args.push('--from', query.source!, '--to', query.target); }
+    else { args.push('--of', query.target); }
+  }
   if (options.files?.length) { args.push('--', ...options.files); }
   return args;
 }

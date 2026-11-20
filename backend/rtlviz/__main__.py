@@ -4,6 +4,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+import re
 import shutil
 import sys
 
@@ -13,13 +14,18 @@ from .config import ConfigError, effective_config, load_config, resolve_files, u
 
 class JsonArgumentParser(argparse.ArgumentParser):
     def error(self, message):
+        deferred = ('--deep', '--no-budget', '--background', '--require-complete',
+                    '--scope-mode', '--boundary-root', '--clock-groups')
+        if any(flag in message for flag in deferred):
+            raise ConfigError(message + ': unavailable in v1')
         raise FrontendError(message)
 
 
 def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
-    for command in ('elaborate', 'gen', 'analyze', 'fsm', 'inst', 'tb'):
+    query_commands = {'path', 'cone', 'load'}
+    for command in ('elaborate', 'gen', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -36,7 +42,7 @@ def main() -> int:
         if command == 'analyze':
             cli.add_argument('--module')
             cli.add_argument('--analysis-timeout', type=float, default=5.0)
-        if command == 'gen':
+        if command == 'gen' or command in query_commands:
             cli.add_argument('--fsm', action='store_true', help='Add dedicated FSM analysis to module pages')
             cli.add_argument('--out', type=Path)
             cli.add_argument('--module')
@@ -44,6 +50,18 @@ def main() -> int:
             cli.add_argument('--max-diagram-nodes', type=int)
             cli.add_argument('--require-fresh', action='store_true')
             cli.add_argument('--fresh-timeout', type=float)
+        if command in query_commands:
+            cli.add_argument('--deep', action='store_true')
+            cli.add_argument('--no-budget', action='store_true')
+            cli.add_argument('--background', action='store_true')
+            cli.add_argument('--require-complete', action='store_true')
+            if command == 'path':
+                cli.add_argument('--from', dest='source')
+                cli.add_argument('--to', dest='target')
+                cli.add_argument('--list-ports', action='store_true')
+            else:
+                cli.add_argument('--of', dest='target')
+                cli.set_defaults(source=None, list_ports=False)
         if command in ('inst', 'tb'):  # Phase 11
             cli.add_argument('--module')
             cli.add_argument('--allow-stale', action='store_true')
@@ -57,6 +75,11 @@ def main() -> int:
             cli.add_argument('--analysis-timeout', type=float, default=5.0)
     try:
         args = parser.parse_args()
+        if args.command in query_commands:
+            if args.deep or args.no_budget or args.background or args.require_complete or args.fsm:
+                raise ConfigError('deep analysis, background refinement and FSM query refinement are unavailable in v1')
+            if not args.list_ports and (not args.target or (args.command == 'path' and not args.source)):
+                raise ConfigError('path requires --from and --to; cone/load require --of')
         # Discover the project root upward from the target, falling back to the
         # invocation directory for sibling-folder resolution in a plain workspace.
         anchor = args.files[0].resolve() if args.files else Path.cwd()
@@ -73,12 +96,12 @@ def main() -> int:
         unavailable = unavailable_features(config)
         if unavailable:
             raise ConfigError('; '.join(unavailable))
-        if args.command == 'gen' and args.max_diagram_nodes is not None:
+        if (args.command == 'gen' or args.command in query_commands) and args.max_diagram_nodes is not None:
             if args.max_diagram_nodes < 1:
                 raise ConfigError('max diagram nodes must be positive')
             config['maxDiagramNodes'] = args.max_diagram_nodes
         files = args.files or (resolve_files(config_path, config.get('files', [])) if config_path else [])
-        top = (args.top or (args.module or config.get('working_top') if args.command in {'gen', 'analyze'} else None)
+        top = (args.top or (args.module or config.get('working_top') if args.command in {'gen', 'analyze'} | query_commands else None)
                or config.get('top'))
         if args.command == 'elaborate' and (not files or not top):
             raise ConfigError('elaborate requires files and top (CLI arguments or config)')
@@ -103,7 +126,7 @@ def main() -> int:
             return run_skeleton(args, config=config, config_path=config_path, root=root, files=files,
                                 params=params, includes=includes, stubs=stubs, defines=defines,
                                 options=options)
-        if args.command == 'gen':
+        if args.command == 'gen' or args.command in query_commands:
             from .generate import generate
             from .index import WorkspaceIndex, choose_top, resolve_design, rtl_files
             module = args.module or (config.get('working_top') if not args.top else None)
@@ -166,6 +189,14 @@ def main() -> int:
                                if config_path else Path('docs/rtlviz'))
             config['output_dir'] = str(out.resolve())
             config['timeout'] = options['timeout']
+            if args.command in query_commands:
+                from .queries import query
+                response = query(files, top=top, out_dir=out, scope=scope,
+                                 mode='ports' if args.list_ports else args.command,
+                                 source=args.source, target=args.target,
+                                 config_snapshot=config, top_selection=selection, **options)
+                print(json.dumps(response))
+                return 0
             response, failure = generate(files, top=top, out_dir=out, scope=scope,
                                          config_snapshot=config, top_selection=selection, include_fsm=args.fsm,
                                          require_fresh=args.require_fresh, **options)
@@ -207,12 +238,25 @@ def main() -> int:
                               split_results=result.split_results,
                               config_snapshot=config, log=str(result.log))))
         return 0
-    except (FrontendError, OSError, ValueError, KeyError) as exc:
+    except (FrontendError, OSError, ValueError, KeyError, TimeoutError, RecursionError) as exc:
         print(str(exc), file=sys.stderr)
         stage = ('config' if isinstance(exc, ConfigError) else
                  'analysis' if getattr(locals().get('args'), 'command', None) == 'analyze' and not isinstance(exc, FrontendError)
                  else 'yosys')
-        print(json.dumps(dict(status='error', stage=stage,
+        location = getattr(exc, 'src', {})
+        command_name = getattr(locals().get('args'), 'command', None)
+        if command_name in query_commands or (command_name is None and any(c in sys.argv[1:] for c in query_commands)):
+            if not isinstance(exc, (FrontendError, ConfigError)):
+                stage = 'query'
+            # Preserve located frontend/config messages in structured failures.
+            match = re.search(r'([^\s:]+\.(?:svh|sv|vh|v|yaml)):(\d+)', str(exc))
+            parsed_location = dict(file=match[1], line=int(match[2])) if match else None
+            selected_args = locals().get('args')
+            argument_files = getattr(selected_args, 'files', [])
+            location = location or parsed_location or dict(
+                file=str(argument_files[0] if argument_files else getattr(selected_args, 'config', None) or 'query'), line=0)
+        print(json.dumps(dict(status='error', stage=stage, **location, **getattr(exc, 'query_result', {}),
+                              disclosures=getattr(exc, 'disclosures', []),
                               message=str(exc), frontend=getattr(exc, 'frontend', None),
                               fallback_reason=getattr(exc, 'fallback_reason', None))))
         return 1

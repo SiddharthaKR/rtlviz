@@ -136,15 +136,16 @@ def failed_design(previous, *, top, request, error):
 
 
 def generate(files, *, top, out_dir, scope='full', config_snapshot=None,
-             require_fresh=False, top_selection=None, include_fsm=False, **options):
+             require_fresh=False, top_selection=None, include_fsm=False, inventory_only=False, **options):
     with publication_lock(Path(out_dir).resolve()):
         return _generate(files, top=top, out_dir=out_dir, scope=scope,
                          config_snapshot=config_snapshot, require_fresh=require_fresh,
-                         top_selection=top_selection, include_fsm=include_fsm, **options)
+                         top_selection=top_selection, include_fsm=include_fsm,
+                         inventory_only=inventory_only, **options)
 
 
 def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None,
-              include_fsm=False, **options):
+              include_fsm=False, inventory_only=False, **options):
     out = Path(out_dir).resolve()
     previous = None
     saved = out / 'design_ir.json'
@@ -171,6 +172,8 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
             if not include_fsm:
                 design.pop('fsm_analysis', None)
             design['config_snapshot'] = config_snapshot or {}
+            if inventory_only:
+                return design, None
             return publish_inventory(design, out, top, top_selection, options, None, require_fresh)
         result = elaborate(files, top=top, **options)
         design = load_design(result, top=top, scope=scope).to_dict()
@@ -212,6 +215,10 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
         failure = exc if isinstance(exc, FrontendError) else FrontendError(str(exc))
         design = failed_design(previous, top=top, request=request, error=failure)
         design['config_snapshot'] = config_snapshot or {}
+    if inventory_only:
+        if failure:
+            raise failure  # Query publication never silently uses retained stale facts.
+        return design, None
     return publish_inventory(design, out, top, top_selection, options, failure, require_fresh)
 
 
