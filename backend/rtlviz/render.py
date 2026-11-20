@@ -66,7 +66,7 @@ def known(value):
     return 'unknown' if value is None else str(value)
 
 
-def render_module(design, key, module, pages, out):
+def render_module(design, key, module, pages, out, sections=None):
     based = effective(design, module, 'based_on_revision')
     current = effective(design, module, 'current_revision')
     status = effective(design, module, 'status', 'fresh')
@@ -81,8 +81,10 @@ def render_module(design, key, module, pages, out):
                     based_on_revision=based, current_revision=current, status=status,
                     stale=stale, changed_files=changed)
     front = '---\n' + '\n'.join(f'{k}: {json.dumps(v, ensure_ascii=True)}' for k, v in metadata.items()) + '\n---'
-    notes = ['inventory only; parent context not applied.',
-             'Reset assumption: reset is deasserted. Timing, paths, grouping, FSM and register maps are unavailable in Phase 2.']
+    notes = ['Module view (inventory, block diagram and module-local timing); parent context not applied.',
+             'Reset assumption: reset is deasserted. FSM facts require gen --fsm; register maps are unavailable in v1.']
+    if not module.get('connectivity_available'):
+        notes[0] = 'inventory only; parent context not applied. Connectivity IR unavailable for diagrams and timing.'
     if design.get('scope') == 'standalone':
         overrides = design.get('semantic_request', {}).get('standalone_params', {})
         notes.append('standalone; explicit parameter overrides: ' + escape(json.dumps(overrides, sort_keys=True))
@@ -113,7 +115,7 @@ def render_module(design, key, module, pages, out):
             src = parse_source(machine.get('source'))
             if src:
                 parts['fsm'] += '\n\nFSM source: ' + source_link(vars(src), out, changed, based)
-        parts['status'] = parts['status'].replace('FSM and register maps are unavailable in Phase 2.',
+        parts['status'] = parts['status'].replace('FSM facts require gen --fsm; register maps are unavailable in v1.',
             'register maps are unavailable in v1. Optional FSM facts follow below.')
     elif any(path.exists() and b'<!-- GEN:BEGIN fsm -->' in path.read_bytes()
              for path in (Path(pages[key]), out / '.retired' / Path(pages[key]).name)):
@@ -152,7 +154,11 @@ def render_module(design, key, module, pages, out):
             rows.append([escape(instance['name']), target_link, escape(params),
                          escape('blackbox: ' + (instance.get('reason') or 'implementation unavailable')
                                 if instance.get('blackbox') else 'elaborated'), link(instance.get('src'))])
+        timing = (sections or {}).get(key) or {}
         parts['hier'] = '## Hierarchy\n\n' + table(['Instance', 'Module', 'Parameters', 'Status', 'Source'], rows)
+        for name in ('diagram', 'blocks'):
+            if name in timing:
+                parts[name] = timing[name]
         rows = []
         for reg in sorted(module.get('registers', []), key=lambda r: r['id']):
             reset = reg['reset_kind']
@@ -163,11 +169,14 @@ def render_module(design, key, module, pages, out):
             rows.append([escape(reg['q']), str(reg['width']), escape(control_net(reg.get('clock'))),
                          escape(known(reg.get('edge'))), escape(reset), escape(enable), link(reg.get('src'))])
         parts['regs'] = '## Registers\n\n' + table(['Q', 'Width', 'Clock', 'Edge', 'Reset', 'Enable', 'Source'], rows)
+        if 'paths' in timing:
+            parts['paths'] = timing['paths']
         warnings = list(design.get('warnings', [])) + list(module.get('warnings', []))
         parts['warn'] = '## Warnings\n\n' + ('\n'.join('- ' + escape(w) for w in warnings) or 'None.')
     else:
         # Replace previous GEN facts with empty regions on a first-use failure.
-        parts.update({name: '' for name in ('ports', 'params', 'hier', 'regs', 'warn')})
+        parts.update({name: '' for name in ('ports', 'params', 'hier', 'diagram', 'blocks', 'regs',
+                                            'paths', 'warn')})
     generated = {name: region(name, value).encode() for name, value in parts.items()}
     path = Path(pages[key])
     prior = path if path.exists() else out / '.retired' / path.name
@@ -191,6 +200,27 @@ def render_module(design, key, module, pages, out):
             b'\n\n'.join(generated.values()) + b'\n')
 
 
+def timing_sections(design, pages, out):
+    """P5b diagram/blocks/paths sections, derived from the IR on every render.
+
+    Derived only from the published IR, so the cached-inventory fast path and
+    a fresh elaboration render identical sections."""
+    from .diagram_sections import design_sections
+
+    def link_for(key):
+        module = design['modules'][key]
+        changed = effective(design, module, 'changed_files', [])
+        based = effective(design, module, 'based_on_revision')
+        return lambda src: source_link(src, out, changed, based)
+    keys = {k: p for k, p in pages.items()
+            if effective(design, design['modules'][k], 'based_on_revision') is not None}
+    sections, warnings = design_sections(design, keys, out, link_for)
+    top = design.get('top')
+    if warnings and top in sections:
+        sections[top]['blocks'] += '\n\n' + '\n'.join('- ⚠ ' + escape(w) for w in warnings)
+    return sections
+
+
 def render_design(design: dict, out_dir: Path) -> dict[str, str]:
     out = Path(out_dir).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -207,7 +237,8 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
         for key, module in design['modules'].items()}}
     # Assemble all bytes before publishing any file; assembly errors cannot
     # replace a previous successful IR with half-rendered results.
-    contents = {key: render_module(design, key, design['modules'][key], pages, out) for key in pages}
+    sections = timing_sections(design, pages, out)
+    contents = {key: render_module(design, key, design['modules'][key], pages, out, sections) for key in pages}
     for key, body in contents.items():
         atomic_write(Path(pages[key]), body)
     index = '# Inventory index\n\n' + '\n'.join(

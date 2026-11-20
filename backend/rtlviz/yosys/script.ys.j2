@@ -6,6 +6,9 @@
 {% endfor %}{% endif %}{% for name in missing_slang_modules %}setattr -mod -set keep 1 {{ name }}
 {% endfor %}hierarchy{% if frontend == 'slang' or not missing_modules %} -check{% endif %}{% if keep_portwidths and frontend == 'slang' %} -keep_portwidths{% endif %} -top {{ top }}
 proc
+# Keep source-named scoped declarations, including disconnected generate cones.
+# Exclude Yosys temporary wires (whose source filenames may also contain dots).
+setattr -set keep 1 w:*.* w:$* %d
 opt_clean
 opt_dff
 write_json {{ output }}

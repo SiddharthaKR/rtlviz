@@ -125,6 +125,16 @@ def apply_parameter_provenance(modules, netlist, revision):
         if key not in modules:
             continue
         module = modules[key]
+        # A string x/z has no wire identity. Supplement named-read disclosure
+        # only with an exact declaration identity from the same elaboration.
+        # This metadata establishes a source read, never a consumer connection.
+        reads = {(r['name'], str(Path(r['src']['file']).resolve()), r['src']['line'], r['src']['col'])
+                 for r in record.get('read_declarations', [])}
+        for name, net in module.nets.items():
+            src = net.get('src')
+            if src and (name.rsplit('.', 1)[-1], src.file, src.line, src.col) in reads:
+                net['source_read'] = True
+                net['source_read_provenance'] = 'pyslang elaborated declaration identity'
         if module.parameter_source == 'unavailable':
             module.parameters = dict(record['values'])
             module.parameter_source = record['source']

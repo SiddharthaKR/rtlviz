@@ -57,6 +57,16 @@ def quote(value: str | Path) -> str:
     return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
+NUMERIC_PARAMETER = re.compile(r"[+-]?[0-9][0-9_]*|[0-9]*'[sS]?[bBoOdDhH][0-9a-fA-FxXzZ_?]+")
+
+
+def chparam_value(value: str) -> str:
+    """chparam treats a quoted argument as a string parameter; pass numeric
+    Verilog literals bare so `-G DERIVATIVE=1` is the integer 1, as with slang."""
+    value = str(value).strip()
+    return value if NUMERIC_PARAMETER.fullmatch(value) else quote(value)
+
+
 def run(command: list[str], timeout: float) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(command, capture_output=True, text=True, timeout=timeout)
@@ -198,7 +208,8 @@ def _elaborate_once(
                   yosys=version_run.stdout.strip(),
                   slang=file_hash(plugin) if frontend == 'slang' and plugin.exists() else
                         (slang.stdout if slang is not None else None),
-                  analyzer=ANALYZER_VERSION, script=file_hash(template_file))
+                  analyzer=ANALYZER_VERSION, script=file_hash(template_file),
+                  chparam_values='numeric literals unquoted')
     if frontend == 'slang':
         # Invalidate pre-inventory caches that omitted resolved top parameters.
         recipe['parameter_inventory'] = file_hash(Path(__file__).with_name('parameters.py'))
@@ -265,7 +276,7 @@ def _elaborate_once(
         script = env.get_template('script.ys.j2').render(
             frontend=frontend, libraries=list(map(quote, libraries)), top=top,
             options=' '.join(options), files=' '.join(map(quote, files)),
-            params={k: quote(v) for k, v in params.items()}, output=quote(output),
+            params={k: chparam_value(v) for k, v in params.items()}, output=quote(output),
             slang_args=str(slang_args), keep_portwidths=keep_portwidths,
             missing_modules=missing_modules,
             missing_slang_modules=[quote(name) for name in sorted(missing_modules)] if frontend == 'slang' else [])
