@@ -125,7 +125,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
       const options = await optionsFor(s);
       buildArgs(options);
       const result = await runBackend(config(s.source).get<string>('pythonPath', 'python'), options,
-        s.root.uri.fsPath, output, signal);
+        s.root.uri.fsPath, output, signal, config(s.source).get<string>('wslDistro') || undefined);
       return { result, selection: s };
     }, delay);
   };
@@ -164,7 +164,8 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
       const controller = new AbortController();
       context.subscriptions.push({ dispose: () => controller.abort() });
       const result = await runBackend(config(next.source).get<string>('pythonPath', 'python'),
-        { ...await optionsFor(next), query: { kind: 'path', listPorts: true } }, root.uri.fsPath, output, controller.signal);
+        { ...await optionsFor(next), query: { kind: 'path', listPorts: true } }, root.uri.fsPath, output, controller.signal,
+        config(next.source).get<string>('wslDistro') || undefined);
       if (version !== commandVersion) { return; }
       if (result.status === 'error') { throw new Error(result.message); }
       const query = await tracePorts(result.ports ?? [], async (ports, title) => {

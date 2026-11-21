@@ -5,11 +5,21 @@
   "version": "0.1.0",
   "publisher": "rtlviz",
   "license": "UNLICENSED",
-  "engines": { "vscode": "^1.96.0" },
-  "extensionKind": ["workspace"],
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
   "main": "./out/src/extension.js",
-  "activationEvents": ["onLanguage:verilog", "onLanguage:systemverilog", "onLanguage:markdown"],
-  "categories": ["Other"],
+  "activationEvents": [
+    "onLanguage:verilog",
+    "onLanguage:systemverilog",
+    "onLanguage:markdown"
+  ],
+  "categories": [
+    "Other"
+  ],
   "scripts": {
     "copy-mermaid": "node scripts/copy-mermaid.cjs",
     "compile": "npm run copy-mermaid && tsc -p .",
@@ -18,35 +28,119 @@
   },
   "contributes": {
     "languages": [
-      { "id": "verilog", "extensions": [".v", ".vh"], "aliases": ["Verilog"] },
-      { "id": "systemverilog", "extensions": [".sv", ".svh"], "aliases": ["SystemVerilog"] }
+      {
+        "id": "verilog",
+        "extensions": [
+          ".v",
+          ".vh"
+        ],
+        "aliases": [
+          "Verilog"
+        ]
+      },
+      {
+        "id": "systemverilog",
+        "extensions": [
+          ".sv",
+          ".svh"
+        ],
+        "aliases": [
+          "SystemVerilog"
+        ]
+      }
     ],
     "commands": [
-      { "command": "rtlviz.showArchitecture", "title": "rtlviz: Show Architecture" },
-      { "command": "rtlviz.generateAll", "title": "rtlviz: Generate All" },
-      { "command": "rtlviz.openIndex", "title": "rtlviz: Open Index" },
-      { "command": "rtlviz.showOutput", "title": "rtlviz: Show Output" },
-      { "command": "rtlviz.tracePath", "title": "rtlviz: Trace path" },
-      { "command": "rtlviz.showDrivers", "title": "rtlviz: Show drivers (cone)" },
-      { "command": "rtlviz.showLoads", "title": "rtlviz: Show loads" },
-      { "command": "rtlviz.checkWarnings", "title": "rtlviz: Check warnings [v2]" }
+      {
+        "command": "rtlviz.showArchitecture",
+        "title": "rtlviz: Show Architecture"
+      },
+      {
+        "command": "rtlviz.generateAll",
+        "title": "rtlviz: Generate All"
+      },
+      {
+        "command": "rtlviz.openIndex",
+        "title": "rtlviz: Open Index"
+      },
+      {
+        "command": "rtlviz.showOutput",
+        "title": "rtlviz: Show Output"
+      },
+      {
+        "command": "rtlviz.tracePath",
+        "title": "rtlviz: Trace path"
+      },
+      {
+        "command": "rtlviz.showDrivers",
+        "title": "rtlviz: Show drivers (cone)"
+      },
+      {
+        "command": "rtlviz.showLoads",
+        "title": "rtlviz: Show loads"
+      },
+      {
+        "command": "rtlviz.checkWarnings",
+        "title": "rtlviz: Check warnings [v2]"
+      }
     ],
     "menus": {
       "editor/context": [
-        { "command": "rtlviz.showDrivers", "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/", "group": "rtlviz" },
-        { "command": "rtlviz.showLoads", "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/", "group": "rtlviz" }
+        {
+          "command": "rtlviz.showDrivers",
+          "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/",
+          "group": "rtlviz"
+        },
+        {
+          "command": "rtlviz.showLoads",
+          "when": "editorHasSelection && resourceExtname =~ /\\.(sv|v|svh|vh)$/",
+          "group": "rtlviz"
+        }
       ]
     },
     "markdown.markdownItPlugins": true,
-    "markdown.previewScripts": ["./media/mermaid.min.js", "./media/preview.js"],
+    "markdown.previewScripts": [
+      "./media/mermaid.min.js",
+      "./media/preview.js"
+    ],
     "configuration": {
       "title": "rtlviz",
       "properties": {
-        "rtlviz.pythonPath": { "type": "string", "default": "python", "scope": "resource", "description": "Python interpreter with rtlviz installed (in the remote workspace)." },
-        "rtlviz.yosysPath": { "type": "string", "default": "yosys", "scope": "resource", "description": "Yosys executable path in the remote workspace." },
-        "rtlviz.outputDir": { "type": "string", "default": "docs/rtlviz", "scope": "resource", "description": "Generated pages directory, relative to the workspace root or absolute." },
-        "rtlviz.autoGenerateOnSave": { "type": "boolean", "default": true, "scope": "resource", "description": "Regenerate the selected architecture on RTL/include/config saves (500 ms debounce)." },
-        "rtlviz.maxDiagramNodes": { "type": "integer", "minimum": 1, "default": 30, "scope": "resource", "description": "Diagram node limit passed to the Python renderer." }
+        "rtlviz.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "scope": "resource",
+          "description": "Python interpreter with rtlviz installed (in the remote workspace)."
+        },
+        "rtlviz.yosysPath": {
+          "type": "string",
+          "default": "yosys",
+          "scope": "resource",
+          "description": "Yosys executable path in the remote workspace."
+        },
+        "rtlviz.outputDir": {
+          "type": "string",
+          "default": "docs/rtlviz",
+          "scope": "resource",
+          "description": "Generated pages directory, relative to the workspace root or absolute."
+        },
+        "rtlviz.autoGenerateOnSave": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Regenerate the selected architecture on RTL/include/config saves (500 ms debounce)."
+        },
+        "rtlviz.maxDiagramNodes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 30,
+          "scope": "resource",
+          "description": "Diagram node limit passed to the Python renderer."
+        },
+        "rtlviz.wslDistro": {
+          "type": "string",
+          "default": "",
+          "description": "Run the Python backend inside this WSL distro (e.g. Ubuntu-22.04) from a Windows VS Code window. rtlviz.pythonPath and rtlviz.yosysPath are then WSL paths; file paths are translated both ways."
+        }
       }
     }
   },

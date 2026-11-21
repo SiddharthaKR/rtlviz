@@ -1,0 +1,61 @@
+{
+  "started": "2026-11-21T04:36:25.688Z",
+  "steps": [
+    {
+      "step": "showArchitecture two_stage (P4)",
+      "ok": true,
+      "page": "two_stage-3e190c469e71.md",
+      "has_mermaid": true,
+      "misaligned": true
+    },
+    {
+      "step": "showDrivers b (P7 cone)",
+      "ok": true,
+      "page": "two_stage-cone--b-b687ca30f633-cd9990c57022.json",
+      "editor": "two_stage.sv"
+    },
+    {
+      "step": "tracePath x -> b (P7 path, quick pick)",
+      "ok": true,
+      "page": "two_stage-path-x-b-ff28ab004894-8fca9c90d867.json",
+      "picks": [
+        [
+          "Trace path: from port",
+          "x"
+        ],
+        [
+          "Trace path: to port",
+          "b"
+        ]
+      ],
+      "delay_2": true,
+      "misaligned": true
+    },
+    {
+      "step": "checkWarnings cdc_acc (P10 diagnostics)",
+      "ok": true,
+      "diagnostics": [
+        {
+          "line": 8,
+          "severity": 1,
+          "message": "arithmetic MSB drop; overflow guard not evidenced [location: approximate (arithmetic cell: $/mnt/c/Users/siddh/Documents/Personal/rtlviz-workbench/vscode-ws/cdc"
+        },
+        {
+          "line": 9,
+          "severity": 1,
+          "message": "acc -> y: timing-domain crossing without two consecutive destination flops"
+        }
+      ]
+    },
+    {
+      "step": "generateAll + openIndex (P4)",
+      "ok": true,
+      "index": true
+    },
+    {
+      "step": "done",
+      "ok": true
+    }
+  ],
+  "finished": "2026-11-21T04:37:11.946Z"
+}

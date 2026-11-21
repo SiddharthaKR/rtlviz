@@ -103,15 +103,50 @@ export class Cancelled extends Error {
   constructor() { super('rtlviz run cancelled'); }
 }
 
+/** Windows path to a path inside a WSL distro: \\wsl.localhost\D\x -> /x, C:\x -> /mnt/c/x. */
+export function toWslPath(value: string): string {
+  const unc = /^\\\\wsl(?:\.localhost|\$)\\[^\\]+\\?(.*)$/i.exec(value);
+  if (unc) { return '/' + unc[1].replace(/\\/g, '/'); }
+  const drive = /^([A-Za-z]):[\\/](.*)$/.exec(value);
+  if (drive) { return `/mnt/${drive[1].toLowerCase()}/${drive[2].replace(/\\/g, '/')}`; }
+  return value;
+}
+
+/** WSL path to a Windows path: /mnt/c/x -> C:\x; other absolute -> \\wsl.localhost\D\x. */
+export function fromWslPath(value: string, distro: string): string {
+  const drive = /^\/mnt\/([a-z])\/(.*)$/.exec(value);
+  if (drive) { return `${drive[1].toUpperCase()}:\\${drive[2].replace(/\//g, '\\')}`; }
+  if (/^\/(home|root|tmp|opt|usr|var|srv)\//.test(value)) {
+    return `\\\\wsl.localhost\\${distro}${value.replace(/\//g, '\\')}`;
+  }
+  return value;
+}
+
+function mapPaths<T>(value: T, distro: string): T {
+  if (typeof value === 'string') { return fromWslPath(value, distro) as T; }
+  if (Array.isArray(value)) { return value.map(item => mapPaths(item, distro)) as T; }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mapPaths(v, distro)])) as T;
+  }
+  return value;
+}
+
+/** Process to start: python directly, or python inside a WSL distro with translated path arguments. */
+export function backendCommand(python: string, args: string[], wslDistro?: string): { command: string; args: string[] } {
+  if (!wslDistro) { return { command: python, args }; }
+  return { command: 'wsl.exe', args: ['-d', wslDistro, '--', python, ...args.map(toWslPath)] };
+}
+
 /** Resolve only after process exit; callers serialize runs to the same output. */
 export function runBackend(python: string, options: GenerateOptions, cwd: string,
-  output: Output, signal: AbortSignal): Promise<CliResult> {
-  const args = buildArgs(options);
+  output: Output, signal: AbortSignal, wslDistro?: string): Promise<CliResult> {
+  const backend = backendCommand(python, buildArgs(options), wslDistro);
+  const args = backend.args;
   if (signal.aborted) { return Promise.reject(new Cancelled()); }
-  output.append(`\nrtlviz: ${JSON.stringify([python, ...args])}\n`);
+  output.append(`\nrtlviz: ${JSON.stringify([backend.command, ...args])}\n`);
   return new Promise((resolve, reject) => {
     const grouped = process.platform !== 'win32';
-    const child = spawn(python, args, { cwd, shell: false, detached: grouped,
+    const child = spawn(backend.command, args, { cwd, shell: false, detached: grouped,
       windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let spawnError: Error | undefined;
@@ -150,7 +185,7 @@ export function runBackend(python: string, options: GenerateOptions, cwd: string
       if (signal.aborted) { reject(new Cancelled()); return; }
       if (timedOut) { reject(new Error(`rtlviz timed out after ${MODULE_TIMEOUT_SECONDS + 5}s (module limit ${MODULE_TIMEOUT_SECONDS}s).`)); return; }
       if (spawnError) { reject(spawnError); return; }
-      try { resolve(parseResult(stdout, code)); }
+      try { const parsed = parseResult(stdout, code); resolve(wslDistro ? mapPaths(parsed, wslDistro) : parsed); }
       catch (error) { output.append(`Invalid stdout:\n${stdout}\n`); reject(error); }
     });
   });
