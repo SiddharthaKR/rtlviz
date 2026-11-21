@@ -46,8 +46,6 @@ the real VS Code integration run (`extension/integration/run.js`).
 - cocotb is not installed; generated cocotb tests are syntax-checked only.
 - The installed `mcp` 1.9.4 is incompatible with pydantic 2.14, so rtlviz ships its own
   stdio MCP transport. Revisit if the venv is upgraded.
-- Manual: delete the old `RTLVIZ-p*` worktree folders next to the mirror (removal was
-  blocked for the reviewer).
 
 Primary repository: `/home/siddhartha/rtlviz` in `Ubuntu-22.04` WSL. Windows RTLVIZ is a mirror.
 
