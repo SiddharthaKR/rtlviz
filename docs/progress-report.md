@@ -31,13 +31,15 @@ Latest full suite in primary WSL: **487 passed, 2 skipped**. Extension: 25 mocha
 the real VS Code integration run (`extension/integration/run.js`).
 
 ### In progress
-- P6 (Milestone 3, large designs). Approved; Codex starts after its usage-limit reset.
-  Today full PyRPL `gen` takes 196 s and the DSP/top timing times out.
+- P6 (Milestone 3, large designs). Implemented and committed, with reviewer fixes;
+  the fast suite is green. Full PyRPL `gen`: about 195 s and 4.7 GB peak. Every
+  DSP/top/instance page now has timing; pages where the condition budget ran out
+  are marked provisional. Remaining before acceptance: the real-PyRPL test,
+  the full suite and the edited-file path (see phase-6-progress.md).
 - Local-model evaluation with Ollama (qwen3:8b, gemma4-e4b), with and without the rtlviz
   tools, harness in `rtlviz-workbench/local-eval`.
 
 ## Task backlog
-- Composed timing for large designs (P6). This is the main gap seen in every P15 run.
 - Fixed-point warnings on arithmetic-cell MSB drops (e.g. `acc <= acc + u`) report the IR
   line marked "approximate". Verify the source assignment to make them exact.
 - Markdown escapes `_` as `&#95;` (renders correctly, hard to read in source).

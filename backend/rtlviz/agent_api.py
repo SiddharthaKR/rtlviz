@@ -48,6 +48,12 @@ def prepare(files=None, config=None, top=None, module=None, params=None,
     missing = next((p for p in sources if not p.is_file()), None)
     if missing:
         raise ConfigError(f'{missing}:0: source file not found')
+    if files and config_path and cfg.get('files'):
+        configured = {p for item in resolve_files(config_path, cfg['files'])
+                      for p in (rtl_files(item) if item.is_dir() else [item])}
+        if not configured & set(sources):
+            raise ConfigError(f'{sources[0]}:0: files are not part of the design in {config_path.name}; '
+                              'omit config to analyse these files on their own, or omit files to use the configured design')
     root = config_path.parent if config_path else Path.cwd().resolve()
     base = config_path.parent if config_path else root
     includes = [(base / p).resolve() for p in cfg.get('include_dirs', [])]

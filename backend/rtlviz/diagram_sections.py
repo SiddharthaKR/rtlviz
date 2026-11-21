@@ -49,6 +49,10 @@ def timing_label(pair, diagram=False):
         text += '; modeled: bypass ' + ','.join(map(str, modeled)) + ' clk'
     if pair.get('gated'):
         text += ' | gated' if diagram else ''
+    if pair.get('kind_provisional') or pair.get('delays_provisional'):
+        text += ' (provisional; conditions incomplete)'
+    if pair.get('assumptions'):
+        text += ' — ' + '; '.join(pair['assumptions'])
     return text
 
 
@@ -83,6 +87,8 @@ def output_summary(analysis, output, primary=()):
         lines.append('⚠ misaligned')
     if facts.get('marker'):
         lines.append(facts['marker'])
+    if facts.get('alignment_provisional'):
+        lines.append('alignment provisional')
     pairs = sorted(((s, p) for s, t, p in pair_rows(analysis) if t == output),
                    key=lambda item: (item[0] not in primary, item[0]))
     for source, pair in pairs[:3]:
@@ -95,9 +101,10 @@ def output_summary(analysis, output, primary=()):
 
 
 class ModuleView:
-    def __init__(self, key, module, model, analysis, limit, pages, out):
+    def __init__(self, key, module, model, analysis, limit, pages, out, large_designs=False):
         self.key, self.module, self.model, self.analysis = key, module, model, analysis
         self.limit, self.pages, self.out = limit, pages, out
+        self.large_designs = large_designs
         self.blocks = {b.name: b for b in model.blocks}
         self.block_ids = {b.name: f'b{i}' for i, b in enumerate(model.blocks)}
 
@@ -105,6 +112,8 @@ class ModuleView:
     def block_lines(self, block):
         star = '*' if block.confidence == 'inferred' else ''
         lines = [block.label + star]
+        if block.kind == 'array':
+            lines.append('identical module + parameters; ' + str(len(block.elements)) + ' instances')
         if block.dead_end:
             lines.append('no path to a module output')
         if block.kind in {'trunk', 'branch', 'merge', 'stage'} and block.operators:
@@ -152,7 +161,9 @@ class ModuleView:
         control = {e for b in model.blocks for e in b.control}
         for (a, b), nets in sorted(model.edges.items()):
             src, dst = endpoint(a), endpoint(b)
-            if not src or not dst or src == dst:
+            array_internal = (src == dst and a != b and a in model.owner and
+                              self.blocks[model.owner[a]].kind == 'array')
+            if not src or not dst or (src == dst and not array_internal):
                 continue
             side = a in model.owner and self.blocks[model.owner[a]].kind == 'config'
             dotted = all(n['control'] for n in nets) or a in control or side
@@ -198,8 +209,17 @@ class ModuleView:
         for (s, d), items in sorted(edges.items()):
             dotted = all(x[0] for x in items)
             nets = [n for _, ns in items for n in ns]
-            merged.append((s, d, edge_text(nets), dotted))
+            merged.append((s, d, self.edge_label(nets), dotted))
         return nodes, order, merged
+
+    def edge_label(self, nets):
+        if not self.large_designs:
+            return edge_text(nets)
+        # One edge per pair; list distinct observed nets, keeping long bundles
+        # bounded. Complete names/membership remain in the IR and Blocks.
+        unique = {n.get('net') or 'internal': n for n in nets}
+        labels = [edge_text([unique[n]]) for n in sorted(unique)]
+        return '; '.join(labels[:3]) + (f'; +{len(labels) - 3} nets' if len(labels) > 3 else '')
 
     def emit(self, nodes, order, edges, title, subgraph=None):
         """Render one or more Mermaid parts within the node budget."""
@@ -476,6 +496,9 @@ def render_sections(view, link, display_depth, scope_note):
              '`*` marks an inferred label. ⟲ marks a register recurrence collapsed to one node.',
              'Timing assumes reset is deasserted; gates are unindexed and ' + CONDITION_LABEL + '. ' +
              scope_note]
+    if view.large_designs:
+        notes[1] = ('Timing assumes reset is deasserted. Hierarchical indexed literal checks [v2]; '
+                    'provisional facts retain incomplete-condition labels. ' + scope_note)
     if model.unattached_ports:
         notes.append('Ports without data-path edges (clock, reset or unused): ' +
                      ', '.join(f'`{esc(p)}`' for p in model.unattached_ports) + '.')
@@ -535,7 +558,7 @@ def render_sections(view, link, display_depth, scope_note):
             details.append(f'{elements[0].depth if elements[0].depth is not None else "unknown"}×'
                            f'{elements[0].width}; write→read: not modeled')
         details = [esc(d) for d in details]
-        if block.kind in {'instance', 'blackbox'}:
+        if block.kind in {'instance', 'blackbox', 'array'}:
             page = view.pages.get(elements[0].module)
             target = f'[{esc(elements[0].module)}]({Path(page).name})' if page else esc(elements[0].module)
             details.append('module: ' + target)
@@ -589,6 +612,13 @@ def paths_section(analysis, scope_note):
         elif alignment == 'not_applicable' and facts.get('reason'):
             alignment = f'not applicable ({facts["reason"]})'
         notes = []
+        if pair.get('analysis_incomplete'):
+            notes.append('incomplete: ' + pair['analysis_incomplete']['reason'])
+        notes.extend(pair.get('assumptions', []))
+        for condition in pair.get('conditions', [])[:4]:
+            if condition.get('terms'):
+                notes.append(' ∧ '.join(f'{t["net"]}@{t["offset"] if t["offset"] is not None else "?"}={t["value"]}'
+                                       for t in condition['terms']))
         if pair['kind'] == 'recurrent' or pair.get('recurrent'):
             if pair.get('first_influence') is not None:
                 notes.append(f'first influence {pair["first_influence"]} clk, unbounded history')
@@ -609,12 +639,16 @@ def paths_section(analysis, scope_note):
         domains = ', '.join(f'{d["source"]}:{d["edge"]}' for d in pair.get('domains', [])) or '-'
         rows.append([esc(f'{source} → {target}'), esc(pair['kind']), esc(timing_label(pair)),
                      esc('{' + ','.join(map(str, delays)) + '}' if delays is not None else 'null'),
-                     esc(', '.join(pair.get('gates', [])) + ' (' + CONDITION_LABEL + ')' if pair.get('gates') else '-'),
+                     esc(', '.join(pair.get('gates', [])) + ' (' + pair.get('condition_timing_label', CONDITION_LABEL) + ')'
+                         if pair.get('gates') else '-'),
                      esc(', '.join(pair.get('enables', [])) or '-'), esc(domains), esc(alignment),
                      esc('; '.join(dict.fromkeys(notes)) or '-')])
     header = ('Timing assumes reset is deasserted. Delays are register depths (PLAN 8.3); kinds use the '
               'Decision 7 precedence. Gate names are unindexed structural annotations: ' + CONDITION_LABEL +
               ' (stage-indexed conditions unavailable in v1). ' + scope_note)
+    if analysis.get('summary_mode') == 'hierarchical-v2' or any('conditions_complete' in p for p in analysis['pairs'].values()):
+        header = ('Timing assumes reset is deasserted. Hierarchical summaries [v2]; '
+                  'indexed literal checks are not SAT proofs. Incomplete facts are provisional. ' + scope_note)
     misaligned = [o for o, f in sorted(analysis['outputs'].items()) if f.get('alignment') == 'misaligned']
     lines = ['## Paths', header]
     if misaligned:
@@ -672,7 +706,11 @@ def module_sections(design, analyzer, key, module, pages, out, link, failures, b
                     'paths': '## Paths\n\nTiming unavailable: ' + esc(failure)}, set()
     base_names = {k: m.get('base_name') or k for k, m in design['modules'].items()}
     model = build_blocks(key, analyzer.modules[key], graph, sccs, overrides, base_names)
-    view = ModuleView(key, module, model, analysis, limit, pages, out)
+    if config.get('large_designs'):
+        from .summary import collapse_arrays, collapse_crossbars
+        collapse_arrays(model, analyzer.modules[key], analyzer)
+        collapse_crossbars(model, analyzer.modules[key])
+    view = ModuleView(key, module, model, analysis, limit, pages, out, bool(config.get('large_designs')))
     diagram, blocks = render_sections(view, link, display_depth, scope_note)
     if failure:
         diagram += f'\n\nTiming unavailable: {esc(failure)} (diagram drawn from local connectivity only; ' \
@@ -683,15 +721,28 @@ def module_sections(design, analyzer, key, module, pages, out, link, failures, b
     return {'diagram': diagram, 'blocks': blocks, 'paths': paths}, model.matched_overrides
 
 
-def design_sections(design, pages, out, link_for):
+def design_analyzer(design):
+    """One analyzer per render: module sections and instance views share its work."""
+    from .summary import SummaryAnalyzer
+    v2 = bool(design.get('config_snapshot', {}).get('large_designs'))
+    if all(k in design for k in ('semantic_request', 'input_manifest', 'inventory_environment')):
+        from .query_cache import shared_analyzer
+        try:
+            return shared_analyzer(design, design.get('summary_cache_dir', '.rtlviz/cache'),
+                                   timeout=DEFAULT_ANALYSIS_TIMEOUT, reuse=True)
+        except (ValueError, TimeoutError, KeyError):
+            pass
+    return SummaryAnalyzer(design, timeout=DEFAULT_ANALYSIS_TIMEOUT, v2=v2)
+
+
+def design_sections(design, pages, out, link_for, analyzer=None):
     """Compute P5b sections, with local-connectivity fallback on timing failure.
 
     Programming/validation errors still abort assembly before publication.
     """
-    from .analysis.register_depth import Analyzer
     result, matched = {}, set()
     try:
-        analyzer = Analyzer(design, timeout=DEFAULT_ANALYSIS_TIMEOUT)
+        analyzer = analyzer or design_analyzer(design)
     except (ValueError, KeyError) as error:
         text = 'Unavailable: ' + esc(str(error))
         return {k: {'diagram': '## Block diagram\n\n' + text, 'blocks': '## Blocks\n\n' + text,
@@ -729,10 +780,10 @@ def design_sections(design, pages, out, link_for):
 
 def module_blocks(design, key, overrides=None, timeout=DEFAULT_ANALYSIS_TIMEOUT):
     """Block model and P5a analysis for one module (tests and evidence tools)."""
-    from .analysis.register_depth import Analyzer
-    analyzer = Analyzer(design, timeout=timeout)
+    from .summary import SummaryAnalyzer
+    analyzer = SummaryAnalyzer(design, timeout=timeout, v2=bool(design.get('config_snapshot', {}).get('large_designs')))
     analysis = analyzer.analyze(key)
-    base_names = {k: m.get('base_name') or k for k, m in design['modules'].items()}
+    base_names = {k: m.get('base_name') or k for k, m in analyzer.modules.items()}
     model = build_blocks(key, analyzer.modules[key], analyzer._shared(key)['graph'], analysis['sccs'],
                          overrides or {}, base_names)
     return model, analysis

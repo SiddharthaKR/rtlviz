@@ -159,6 +159,34 @@ def test_unknown_signal_error_has_revision(tmp_path):
     assert result['current_revision'] == result['based_on_revision']
 
 
+def test_withheld_pair_still_reports_modeled_route(tmp_path):
+    from rtlviz.agent_api import execute
+    candidates = list((ROOT / 'examples').rglob('ram_bypass.sv')) + list((ROOT / 'examples').rglob('ram_bypass.v'))
+    result = execute('path', files=[str(candidates[0])], top='ram_bypass', source='u', target='y',
+                     cache_dir=tmp_path / 'cache')
+    pair = result['pairs']['u->y']
+    assert pair['kind'] == 'unavailable' and pair['first_influence'] is None
+    assert pair['modeled_first_influence'] == 1 and pair['modeled_delays'] == [1]
+    text = compact(result)
+    assert 'MODELED u->y modeled routes only: first influence 1 clk' in text
+    assert 'overall timing withheld because of unmodeled memory route(s)' in text
+
+
+def test_files_outside_config_design_get_actionable_error(tmp_path):
+    from rtlviz.agent_api import execute
+    config = tmp_path / 'other.yaml'
+    config.write_text(json.dumps(dict(files=[str(ROOT / 'examples/tiny/cdc_acc.sv')], top='cdc_acc',
+                                      split_modules={'not_here': {'frontend': 'slang'}})))
+    result = execute('path', files=[str(ROOT / 'examples/tiny/two_stage.sv')], config=str(config),
+                     top='two_stage', source='x', target='b', cache_dir=tmp_path / 'cache')
+    assert result['error'] and 'two_stage.sv' in compact(result)
+    assert 'omit config' in compact(result) and 'split' not in compact(result)
+    # The same files alone still work.
+    alone = execute('path', files=[str(ROOT / 'examples/tiny/two_stage.sv')], top='two_stage',
+                    source='x', target='b', cache_dir=tmp_path / 'cache')
+    assert not alone.get('error'), alone
+
+
 def test_ports_are_independent_of_clock_groups(tmp_path):
     from rtlviz.agent_api import execute
     config = tmp_path / 'ports.yaml'

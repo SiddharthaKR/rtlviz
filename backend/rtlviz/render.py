@@ -223,7 +223,7 @@ def render_module(design, key, module, pages, out, sections=None):
             b'\n\n'.join(generated.values()) + b'\n')
 
 
-def timing_sections(design, pages, out):
+def timing_sections(design, pages, out, analyzer=None):
     """P5b diagram/blocks/paths sections, derived from the IR on every render.
 
     Derived only from the published IR, so the cached-inventory fast path and
@@ -237,7 +237,7 @@ def timing_sections(design, pages, out):
         return lambda src: source_link(src, out, changed, based)
     keys = {k: p for k, p in pages.items()
             if effective(design, design['modules'][k], 'based_on_revision') is not None}
-    sections, warnings = design_sections(design, keys, out, link_for)
+    sections, warnings = design_sections(design, keys, out, link_for, analyzer)
     top = design.get('top')
     if warnings and top in sections:
         sections[top]['blocks'] += '\n\n' + '\n'.join('- ⚠ ' + escape(w) for w in warnings)
@@ -250,6 +250,10 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
     reached = reachable_module_keys(design)
     signatures = {r['parent_type'] for r in design.get('split_results', [])}
     pages = {key: str(out / filename(key)) for key in sorted(reached - signatures)}
+    large = bool(design.get('config_snapshot', {}).get('large_designs'))
+    if large:
+        from .hierarchy_pages import shared_pages
+        pages = shared_pages(design, pages)
     previous_ir = out / 'design_ir.json'
     previous_design = json.loads(previous_ir.read_text()) if previous_ir.exists() else {}
     previous_keys = set(previous_design.get('modules', {}))
@@ -261,8 +265,28 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
         for key, module in design['modules'].items()}}
     # Assemble all bytes before publishing any file; assembly errors cannot
     # replace a previous successful IR with half-rendered results.
-    sections = timing_sections(design, pages, out)
+    analyzer = None
+    if large and design.get('based_on_revision') is not None:
+        from .diagram_sections import design_analyzer
+        try:
+            analyzer = design_analyzer(design)
+        except (ValueError, KeyError):
+            analyzer = None  # design_sections reports the located reason
+    sections = timing_sections(design, pages, out, analyzer)
+    hierarchy_index, artifacts = None, {}
+    if large and design.get('based_on_revision') is not None:
+        from .hierarchy_pages import hierarchy_artifacts
+        hierarchy_index, instance_links, artifacts = hierarchy_artifacts(design, pages, out, analyzer)
+        for key, links in instance_links.items():
+            if key in sections:
+                sections[key]['diagram'] += links
     contents = {key: render_module(design, key, design['modules'][key], pages, out, sections) for key in pages}
+    if design.get('status') == 'fresh' and design.get('input_manifest'):
+        from .generate import hashes
+        if hashes(design['input_manifest']) != design['input_manifest']:
+            changed = next(p for p, h in hashes(design['input_manifest']).items()
+                           if h != design['input_manifest'].get(p))
+            raise ValueError(f'{changed}:0: RTL inputs changed during analysis; retry before publication')
     if 'register_map' in design:
         from .regmap_render import design_page
         report = design['register_map']
@@ -279,12 +303,20 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
                            disclosures=['Register maps disabled for this generation; enable gen --regmap.'])
         atomic_write(out / 'regmap.md', design_page(unavailable, out))
         atomic_write(out / 'regmap.json', (json.dumps(unavailable, indent=2) + '\n').encode())
+    written = set()
     for key, body in contents.items():
-        atomic_write(Path(pages[key]), body)
+        if pages[key] not in written:
+            atomic_write(Path(pages[key]), body)
+            written.add(pages[key])
+    for path, body in artifacts.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write(path, body)
     index = '# Inventory index\n\n' + '\n'.join(
         f"- [{escape(key)}]({Path(pages[key]).name}) — " +
         ('stale' if effective(design, design['modules'][key], 'status', 'fresh') != 'fresh' else 'fresh')
         for key in pages) + '\n'
+    if hierarchy_index is not None:
+        index = hierarchy_index
     if 'register_map' in design:
         index += '\n- [Register map [v2]](regmap.md)\n'
     atomic_write(out / 'index.md', index.encode())

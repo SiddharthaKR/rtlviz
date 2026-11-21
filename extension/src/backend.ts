@@ -56,6 +56,9 @@ export function parseResult(stdout: string, exitCode: number | null): CliResult 
 }
 
 export interface GenerateOptions {
+  largeDesigns?: boolean;
+  editedFile?: string;
+  fullDesignRefresh?: boolean;
   warnings?: boolean;
   query?: QueryOptions;
   files?: string[];
@@ -88,6 +91,8 @@ export function buildArgs(options: GenerateOptions): string[] {
   if (!options.warnings) { args.push('--out', options.outDir); }
   args.push('--yosys', options.yosysPath, '--timeout', String(MODULE_TIMEOUT_SECONDS));
   if (!options.warnings) { args.push('--max-diagram-nodes', String(options.maxDiagramNodes)); }
+  if (options.largeDesigns) { args.push('--large-designs'); }
+  if (options.editedFile) { args.push('--edited-file', options.editedFile); }
   const query = options.query;
   if (query?.listPorts) { args.push('--list-ports'); }
   else if (query) {
@@ -170,7 +175,8 @@ export function runBackend(python: string, options: GenerateOptions, cwd: string
     signal.addEventListener('abort', stop, { once: true });
     // Python enforces the per-module Yosys timeout and writes failure metadata.
     // This guard also bounds hangs outside Yosys (rendering or lock acquisition).
-    const watchdog = setTimeout(() => { timedOut = true; stop(); }, (MODULE_TIMEOUT_SECONDS + 5) * 1000);
+    const watchdogSeconds = options.fullDesignRefresh ? 905 : MODULE_TIMEOUT_SECONDS + 5;
+    const watchdog = setTimeout(() => { timedOut = true; stop(); }, watchdogSeconds * 1000);
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (data: string) => { stdout += data; });
@@ -183,7 +189,7 @@ export function runBackend(python: string, options: GenerateOptions, cwd: string
       if (stopped && grouped) { kill('SIGKILL'); }
       signal.removeEventListener('abort', stop);
       if (signal.aborted) { reject(new Cancelled()); return; }
-      if (timedOut) { reject(new Error(`rtlviz timed out after ${MODULE_TIMEOUT_SECONDS + 5}s (module limit ${MODULE_TIMEOUT_SECONDS}s).`)); return; }
+      if (timedOut) { reject(new Error(`rtlviz timed out after ${watchdogSeconds}s (module limit ${MODULE_TIMEOUT_SECONDS}s).`)); return; }
       if (spawnError) { reject(spawnError); return; }
       try { const parsed = parseResult(stdout, code); resolve(wslDistro ? mapPaths(parsed, wslDistro) : parsed); }
       catch (error) { output.append(`Invalid stdout:\n${stdout}\n`); reject(error); }

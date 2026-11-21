@@ -105,6 +105,12 @@
     "configuration": {
       "title": "rtlviz",
       "properties": {
+        "rtlviz.largeDesigns": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "description": "Enable P6 v2 pages and edited-module-first, debounced full-design refresh."
+        },
         "rtlviz.pythonPath": {
           "type": "string",
           "default": "python",

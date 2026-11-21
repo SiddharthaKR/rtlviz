@@ -46,6 +46,13 @@ def compact(facts):
             'kind_provisional', 'delays_provisional', 'gates', 'conditions', 'enables') if pair.get(k)}
         if risks:
             lines.append('QUALIFICATION ' + name + ' ' + dense(risks))
+        if pair.get('unmodeled_routes') and pair.get('modeled_first_influence') is not None:
+            vias = sorted({r['via'] for r in pair['unmodeled_routes']})
+            delays = pair.get('modeled_delays')
+            lines.append('MODELED ' + name + ' modeled routes only: first influence '
+                         f"{pair['modeled_first_influence']} clk" +
+                         (f', delays {dense(delays)}' if delays else ', recurrent' if pair.get('recurrent') else '') +
+                         '; overall timing withheld because of unmodeled ' + '/'.join(vias) + ' route(s)')
         if pair.get('recurrent') or pair.get('kind') == 'recurrent':
             influence = pair.get('first_influence')
             lines.append('RECURRENCE ' + name + ' ' +

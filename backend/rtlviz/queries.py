@@ -104,13 +104,20 @@ class QueryEngine:
                 data['domain'] = bind(data['domain'])
             if data.get('routes'):
                 data['routes'] = [bound_route(r) for r in data['routes']]
+            if getattr(self.analyzer, 'v2', False):
+                # Bind exactly once from the original local arc. The v1 domain
+                # transform above remains the established path for v1 queries.
+                original = model.graph[a][b]
+                data['routes'] = [self.analyzer.bind_query_route(r, prefix)
+                                  for r in self.analyzer._edge_routes(original)]
             self.graph.add_edge(node(a), node(b), **data)
         for a, b, cut in model.cuts:
             if a[0] in opened and b[0] == a[0]:
                 continue
             cut = deepcopy(cut)
             if cut.get('route'):
-                cut['route'] = bound_route(cut['route'])
+                cut['route'] = (self.analyzer.bind_query_route(cut['route'], prefix)
+                                if getattr(self.analyzer, 'v2', False) else bound_route(cut['route']))
             cut['element'] = '.'.join((*prefix, cut['element']))
             self.cuts.append((node(a), node(b), cut))
         for name, instance in opened.items():
@@ -134,6 +141,8 @@ class QueryEngine:
                     self.graph.add_edge((*child_prefix, *local), node((name, port)), weight=0)
 
     def endpoint(self, name, direction):
+        if hasattr(self.analyzer, 'invalidate_graph'):
+            self.analyzer.invalidate_graph(self.graph)
         prefix, key, net, spec = self.endpoint_specs.get(name) or self.locate(name)
         model = self.models[prefix]
         if spec.get('boundary'):
@@ -170,7 +179,8 @@ class QueryEngine:
                 live_bits = (set(ss['bits']) & set(ts['bits'])) - {'0', '1', 'x', 'z'} - self.models[ps].reset_bits if ps == pt else set()
                 if live_bits:
                     self.graph.add_edge(a, b, weight=0)
-        supported = self.graph.copy()
+        supported = (self.analyzer._supported(SimpleNamespace(graph=self.graph))
+                     if getattr(self.analyzer, 'v2', False) else self.graph.copy())
         supported.remove_edges_from([(a, b) for a, b, d in supported.edges(data=True) if d.get('excluded')])
         relation = supported.copy()
         relation.add_edges_from((a, b) for a, b, _ in self.cuts)
@@ -187,7 +197,9 @@ class QueryEngine:
                 routes = retained.get(b, [])
                 cuts = self.analyzer._unsupported(SimpleNamespace(cuts=self.cuts), supported,
                                                  a, b, retained, deadline)
-                pair = deepcopy(known) if known is not None else summarize(routes + cuts)
+                pair = deepcopy(known) if known is not None else (
+                    self.analyzer.context_pair(routes + cuts) if getattr(self.analyzer, 'v2', False)
+                    else self.analyzer.summarize(routes + cuts))
                 pairs[s + '->' + t] = pair
                 selected |= before & (nx.ancestors(relation, b) | {b})
         if mode == 'cone':
@@ -273,6 +285,9 @@ def render_query(engine, mode, source, target, pairs, outputs, selected, out, co
     disclosures = ['timing assumes reset is deasserted', 'condition timing not analyzed',
                    'parent context not applied; child gates and enables retain module-local names',
                    'P5b blocks restricted to this structural slice; inferred labels have *; hierarchy summaries hide child internals']
+    if getattr(engine.analyzer, 'v2', False):
+        disclosures[1:3] = ['bounded indexed literal check [v2]; incomplete facts remain provisional',
+                            'instance conditions/enables/clocks bound through elaborated parent port bits']
     disclosures.extend(engine.boundary_disclosures())
     if not pairs:
         disclosures.append('no top-port timing pair; showing the local structural cone/load only')

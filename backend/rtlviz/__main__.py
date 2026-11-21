@@ -51,6 +51,10 @@ def main() -> int:
             cli.add_argument('--params', dest='param', action='append')
             cli.add_argument('--out', type=Path)
         cli.add_argument('--xilinx', action='store_true')
+        if command in {'gen', 'analyze'} | query_commands:
+            cli.add_argument('--large-designs', action='store_true', help='P6 hierarchical context and large diagrams [v2]')
+        if command == 'gen':
+            cli.add_argument('--edited-file', type=Path, help='Fast standalone refresh of this edited file [v2]')
         if command == 'fsm':
             cli.add_argument('--out', type=Path, help='Also write the FSM report to OUT/fsm.json')
         if command == 'lint':  # Phase 12
@@ -125,7 +129,10 @@ def main() -> int:
         if getattr(args, 'bus_base', None) is not None and not enable_regmap:
             raise ConfigError('--bus-base requires regmap or gen --regmap [v2]')
         config = load_config(config_path, allow_regmap=enable_regmap,
-                             allow_warnings=args.command == 'warnings') if config_path else effective_config({})
+                             allow_warnings=args.command == 'warnings',
+                             allow_large_designs=getattr(args, 'large_designs', False)) if config_path else effective_config({})
+        if getattr(args, 'large_designs', False):
+            config['large_designs'] = True
         unavailable = unavailable_features(config, allow_regmap=enable_regmap, allow_warnings=args.command == 'warnings')
         if unavailable:
             raise ConfigError('; '.join(unavailable))
@@ -199,10 +206,28 @@ def main() -> int:
                                      if (p := suite / name).is_file())
             index = WorkspaceIndex.build(root, include_dirs=includes, defines=defines,
                                          extra_files=[*files, *libraries])
+            refresh = None
+            if getattr(args, 'edited_file', None):
+                if not args.module or not config.get('large_designs'):
+                    raise ConfigError('CLI:0: --edited-file requires --module and --large-designs')
+                from .edit_refresh import edit_refresh_plan
+                target_out = args.out or (config_path.parent / config.get('output_dir', 'docs/rtlviz')
+                                         if config_path else Path('docs/rtlviz'))
+                refresh = edit_refresh_plan(index, edited_file=args.edited_file, module=args.module,
+                    files=files, top=config.get('top') or top, out_dir=target_out,
+                    stubs=libraries, xilinx=options['xilinx'])
+                if config.pop('clock_groups', None):
+                    refresh['fast']['disclosures'] = ['Parent clock_groups are not applied to the standalone edited view.']
+                files = list(map(Path, refresh['fast']['files']))
+                # Full-top parameter overrides do not belong to a standalone child.
+                params = dict(x.split('=', 1) for x in args.param)
+                options['params'] = {**{k: str(v) for k, v in config.get('standalone_params', {}).items()}, **params}
             selection = (dict(module=top, reason='explicit selection', candidates=[top]) if top
                          else choose_top(index, files, args.cursor))
             top = selection['module']
             scope = 'standalone' if index.is_instantiated(top) else 'full'
+            if refresh:
+                scope = 'standalone'
             if scope == 'standalone':
                 options['params'] = {**{k: str(v) for k, v in config.get('standalone_params', {}).items()}, **params}
             elif config.get('standalone_params'):
@@ -239,6 +264,8 @@ def main() -> int:
                 options['timeout'] = max(0.001, bound)
             out = args.out or (config_path.parent / config.get('output_dir', 'docs/rtlviz')
                                if config_path else Path('docs/rtlviz'))
+            if refresh:
+                out = Path(refresh['fast']['out_dir'])
             config['output_dir'] = str(out.resolve())
             config['timeout'] = options['timeout']
             if args.format == 'compact':
@@ -275,6 +302,8 @@ def main() -> int:
             response.update(top_selection=selection, unresolved_modules=missing,
                             generated_stubs=generated_stubs,
                             workspace_index=str(root / '.rtlviz/index.json'), config_snapshot=config)
+            if refresh:
+                response['edit_refresh'] = refresh
             if args.command == 'regmap' and response.get('page'):
                 response['primary'] = response['page']
             if failure:
@@ -290,10 +319,13 @@ def main() -> int:
         result = elaborate(files, top=top, **options)
         if args.command == 'analyze':
             from .loader import load_design
-            from .analysis.register_depth import Analyzer
+            from .summary import SummaryAnalyzer
             scope = 'standalone' if args.module or config.get('scope_mode') == 'standalone' else 'full'
             design = load_design(result, top=top, scope=scope)
-            analysis = Analyzer(design, timeout=args.analysis_timeout).analyze(args.module or top)
+            serialized = design.to_dict()
+            serialized['config_snapshot'] = config
+            analysis = SummaryAnalyzer(serialized, timeout=args.analysis_timeout,
+                                       v2=bool(config.get('large_designs'))).analyze(args.module or top)
             print(json.dumps(dict(status='ok', analysis=analysis, frontend=result.frontend,
                                   requested_frontend=result.requested_frontend,
                                   fallback_reason=result.fallback_reason,

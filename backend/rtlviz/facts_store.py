@@ -232,7 +232,7 @@ def _publish_facts(design, *, directory, root=None, page_changes=False, cache_di
             ('semantic_request', 'input_manifest', 'inventory_environment')):
         from .query_cache import shared_analyzer
         try:
-            analyzer = shared_analyzer(design, cache_dir or root / '.rtlviz/cache', timeout=30.0)
+            analyzer = shared_analyzer(design, cache_dir or root / '.rtlviz/cache', timeout=30.0, reuse=True)
         except Exception:
             from .analysis.register_depth import Analyzer
             analyzer = Analyzer(design, timeout=30.0)  # Smaller modules can still complete independently.

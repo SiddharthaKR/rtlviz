@@ -231,6 +231,11 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
 def publish_inventory(design, out, top, top_selection, options, failure, require_fresh,
                       regmap_options=None, facts_diff=False, facts_dir=None):
     design['top_selection'] = top_selection
+    design['summary_cache_dir'] = str(options.get('cache_dir', '.rtlviz/cache'))
+    if (not failure and design.get('config_snapshot', {}).get('large_designs') and
+            design.get('config_snapshot', {}).get('clock_groups')):
+        from .summary import SummaryAnalyzer
+        SummaryAnalyzer(design, v2=True)  # Located validation failures must exit nonzero.
     design['unresolved_modules'] = options.get('missing_modules', {})
     design.pop('register_map', None)
     if regmap_options is not None and not failure and design.get('status') == 'fresh':

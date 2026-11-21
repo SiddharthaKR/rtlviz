@@ -1,0 +1,20 @@
+{
+  "modules": {
+    "pipe": {
+      "attributes": {"src": "hub.sv:1.1-4.10"},
+      "ports": {"clk": {"direction": "input", "bits": [2]}, "u": {"direction": "input", "bits": [3]}, "y": {"direction": "output", "bits": [4]}},
+      "netnames": {"clk": {"bits": [2]}, "u": {"bits": [3]}, "y": {"bits": [4]}},
+      "cells": {"r": {"type": "$dff", "parameters": {"WIDTH": "1", "CLK_POLARITY": "1"}, "port_directions": {"CLK": "input", "D": "input", "Q": "output"}, "connections": {"CLK": [2], "D": [3], "Q": [4]}}}
+    },
+    "hub": {
+      "attributes": {"src": "hub.sv:6.1-12.10"},
+      "ports": {"clk": {"direction": "input", "bits": [2]}, "u": {"direction": "input", "bits": [3]}, "y": {"direction": "output", "bits": [5]}, "z": {"direction": "output", "bits": [6]}},
+      "netnames": {"clk": {"bits": [2]}, "u": {"bits": [3]}, "middle": {"bits": [4]}, "y": {"bits": [5]}, "z": {"bits": [6]}},
+      "cells": {
+        "p0": {"type": "pipe", "parameters": {}, "port_directions": {"clk": "input", "u": "input", "y": "output"}, "connections": {"clk": [2], "u": [3], "y": [4]}},
+        "p1": {"type": "pipe", "parameters": {}, "port_directions": {"clk": "input", "u": "input", "y": "output"}, "connections": {"clk": [2], "u": [4], "y": [5]}},
+        "p2": {"type": "pipe", "parameters": {}, "port_directions": {"clk": "input", "u": "input", "y": "output"}, "connections": {"clk": [2], "u": [3], "y": [6]}}
+      }
+    }
+  }
+}

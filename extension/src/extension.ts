@@ -10,6 +10,7 @@ import type { PreviewState } from './preview';
 import { selectedSignal, tracePorts } from './queries';
 import type { QueryOptions } from './backend';
 import { diagnosticItems } from './warnings';
+import { refreshEdited } from './editRefresh';
 
 interface Selection { root: vscode.WorkspaceFolder; source: vscode.Uri; module?: string; all: boolean; query?: QueryOptions; warnings?: boolean }
 interface JobResult { result: CliResult; selection: Selection }
@@ -114,18 +115,29 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
       throw new Error('Generate All requires workspace-root rtlviz.yaml with files and top. Use Show Architecture for a standalone module.');
     }
     return { warnings: s.warnings, query: s.query, config: hasConfig ? configFile : undefined,
+      largeDesigns: !s.warnings && settings.get<boolean>('largeDesigns', false),
       files: hasConfig ? undefined : [s.source.fsPath], module: s.all ? undefined : s.module,
       outDir: outDir(s), yosysPath: settings.get<string>('yosysPath', 'yosys'),
       maxDiagramNodes: settings.get<number>('maxDiagramNodes', 30) };
   };
-  const submit = (s: Selection, delay: number) => {
+  const submit = (s: Selection, delay: number, edited?: { file: string; module: string }) => {
     if (!s.warnings) { overlay(); }
     markDiagnosticsStale();
     runner.submit(async signal => {
       const options = await optionsFor(s);
       buildArgs(options);
-      const result = await runBackend(config(s.source).get<string>('pythonPath', 'python'), options,
-        s.root.uri.fsPath, output, signal, config(s.source).get<string>('wslDistro') || undefined);
+      const run = (request: GenerateOptions, token: AbortSignal) => runBackend(
+        config(s.source).get<string>('pythonPath', 'python'), request,
+        s.root.uri.fsPath, output, token, config(s.source).get<string>('wslDistro') || undefined);
+      const result = edited && options.config ? await refreshEdited(options, edited.file, edited.module,
+        run, fast => {
+          if (fast.status === 'ok' && fast.primary && !signal.aborted) {
+            primary = path.resolve(s.root.uri.fsPath, fast.primary);
+            basedOn = fast.based_on_revision ?? null;
+            publishedAt = Date.now();
+            void preview(vscode.Uri.file(primary)); refresh();
+          }
+        }, signal) : await run(options, signal);
       return { result, selection: s };
     }, delay);
   };
@@ -250,7 +262,16 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
           (!isRtl(document.uri) && path.basename(document.uri.fsPath) !== 'rtlviz.yaml')) { return; }
       changed.add(document.uri.fsPath);
       runner.cancel(); // Immediate, even before the debounce and when auto-generation is off.
-      if (config(s.source).get<boolean>('autoGenerateOnSave', true)) { submit(s, 500); }
+      if (config(s.source).get<boolean>('autoGenerateOnSave', true)) {
+        const declarations = isRtl(document.uri) ? moduleDeclarations(document.getText()) : [];
+        const active = vscode.window.activeTextEditor;
+        const module = active?.document.uri.toString() === document.uri.toString() ?
+          moduleAtLine(document.getText(), active.selection.active.line)?.name :
+          declarations.find(m => m.name === s.module)?.name ?? declarations[0]?.name;
+        const edited = config(s.source).get<boolean>('largeDesigns', false) && module && !s.query && !s.warnings ?
+          { file: document.uri.fsPath, module } : undefined;
+        submit(s, 500, edited);
+      }
       else { markDiagnosticsStale(); if (!s.warnings) { overlay(undefined, true); } }
     }),
     vscode.workspace.onDidChangeConfiguration(event => {

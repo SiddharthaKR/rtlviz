@@ -1,0 +1,12 @@
+{
+  "modules": {
+    "crossbar": {
+      "ports": {"a": {"direction": "input", "bits": [2]}, "b": {"direction": "input", "bits": [3]}, "s": {"direction": "input", "bits": [4]}, "y": {"direction": "output", "bits": [5, 6]}},
+      "netnames": {"a": {"bits": [2]}, "b": {"bits": [3]}, "s": {"bits": [4]}, "input_signal[0]": {"bits": [5]}, "input_signal[1]": {"bits": [6]}},
+      "cells": {
+        "m0": {"type": "$mux", "parameters": {"WIDTH": "1"}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": [2], "B": [3], "S": [4], "Y": [5]}},
+        "m1": {"type": "$mux", "parameters": {"WIDTH": "1"}, "port_directions": {"A": "input", "B": "input", "S": "input", "Y": "output"}, "connections": {"A": [3], "B": [2], "S": [4], "Y": [6]}}
+      }
+    }
+  }
+}

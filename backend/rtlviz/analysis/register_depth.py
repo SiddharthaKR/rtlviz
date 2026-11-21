@@ -6,7 +6,7 @@ Recurrent SCCs use shortest internal transfers and retain unbounded history.
 """
 from collections import defaultdict
 from copy import deepcopy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from math import isfinite
 from time import monotonic
 
@@ -54,7 +54,34 @@ class Route:
     unordered_domains: frozenset = frozenset()
 
 
+def is_identity(route):
+    """A plain combinational step: joining it changes nothing."""
+    return (type(route) is Route and not route.depth and not route.segments and not route.recurrent and
+            not route.gates and not route.enables and not route.cuts and not route.terms and
+            not route.unordered_domains)
+
+
+def shift_cut(cut, left):
+    """The cut's entry time after the left prefix (unknown after recurrence)."""
+    depth = None if left.recurrent or cut.entry_depth is None else left.depth + cut.entry_depth
+    if depth == cut.entry_depth and type(cut) is Cut:
+        return cut
+    return Cut(cut.via, cut.element, depth, cut.reason) if type(cut) is Cut else replace(cut, entry_depth=depth)
+
+
+def merge_segment(segment, previous):
+    """segment with previous's enables unioned in (equal key fields)."""
+    if previous.enables <= segment.enables:
+        return segment
+    if type(segment) is Segment:
+        return Segment(segment.domain, segment.depth, segment.recurrent,
+                       segment.enables | previous.enables, segment.boundary)
+    return replace(segment, enables=segment.enables | previous.enables)
+
+
 def join(left, right):
+    if type(left) is Route and is_identity(right):
+        return left  # equal to the constructed result; Routes are immutable
     segments = list(left.segments)
     for segment in right.segments:
         if segments and not segment.boundary and segments[-1].domain == segment.domain:
@@ -62,11 +89,22 @@ def join(left, right):
             segment = Segment(segment.domain, old.depth + segment.depth,
                               old.recurrent or segment.recurrent, old.enables | segment.enables, old.boundary)
         segments.append(segment)
-    cuts = left.cuts + tuple(replace(c, entry_depth=(None if left.recurrent or c.entry_depth is None
-                                                   else left.depth + c.entry_depth)) for c in right.cuts)
+    cuts = left.cuts + tuple(shift_cut(c, left) for c in right.cuts)
     return Route(left.depth + right.depth, tuple(segments), left.recurrent or right.recurrent,
                  left.gates | right.gates, left.enables | right.enables, cuts,
                  left.terms | right.terms, left.unordered_domains | right.unordered_domains)
+
+
+ROUTE_NAMES = frozenset(f.name for f in fields(Route))
+_EXTRA = {Route: ()}
+
+
+def extra_fields(route):
+    """Fields a Route subclass adds beyond the P5a route (outside the DP key)."""
+    kind = type(route)
+    if kind not in _EXTRA:
+        _EXTRA[kind] = tuple(f.name for f in fields(kind) if f.name not in ROUTE_NAMES)
+    return _EXTRA[kind]
 
 
 def coalesce(routes):
@@ -79,9 +117,16 @@ def coalesce(routes):
         signature = tuple((s.domain, s.depth, s.recurrent, s.boundary) for s in route.segments)
         key = route.depth, signature, route.recurrent, route.cuts, route.unordered_domains
         old = merged.get(key)
+        if (old is not None and type(old) is type(route) and route.gates <= old.gates and
+                route.enables <= old.enables and route.terms <= old.terms and
+                all(s.enables <= p.enables for s, p in zip(route.segments, old.segments)) and
+                all(getattr(route, name) == getattr(old, name) for name in extra_fields(route))):
+            # Key fields match, unioned sets add nothing and subclass fields
+            # agree, so the merged state is field-for-field equal to old.
+            continue
         merged[key] = (replace(route, gates=old.gates | route.gates,
                                enables=old.enables | route.enables, terms=old.terms | route.terms,
-                               segments=tuple(replace(s, enables=s.enables | previous.enables)
+                               segments=tuple(merge_segment(s, previous)
                                               for s, previous in zip(route.segments, old.segments))) if old else route)
     return list(merged.values())
 
@@ -116,6 +161,13 @@ class Analyzer:
         self.analysis_runs = defaultdict(int)
         self.active = set()
 
+    # P6 specializes these algebra operations; v1 defaults remain unchanged.
+    _join = staticmethod(join)
+    _coalesce = staticmethod(coalesce)
+    _edge_routes = staticmethod(edge_routes)
+    def summarize(self, routes):
+        return summarize(routes)
+
     def check(self, deadline):
         if monotonic() >= deadline:
             raise TimeoutError('module analysis timeout; timing unavailable')
@@ -144,19 +196,19 @@ class Analyzer:
                 bound = self._bind(child, instance, clock)
                 instance_results[instance['name']] = dict(module=instance['module'],
                     shared_analysis_module=child['module'],
-                    label='parent context not applied', pairs={a + '->' + b: summarize(rs)
+                    label='parent context not applied', pairs={a + '->' + b: self.summarize(rs)
                         for (a, b), rs in bound.items()})
                 return bound
 
             graph = ModuleGraph(module).build(child_routes)
-            supported = graph.graph.copy()
-            # Excluded arcs remain inspectable in graph.graph, but not in the
-            # retained graph or its SCCs.
-            supported.remove_edges_from([(a, b) for a, b, d in supported.edges(data=True) if d.get('excluded')])
+            supported = self._supported(graph)
             self.check(deadline)
-            structural = graph.graph.copy()
-            for _, _, data in structural.edges(data=True):
-                data['excluded'] = None
+            has_exclusions = any(d.get('excluded') or d.get('refined_exclusions')
+                                 for _, _, d in graph.graph.edges(data=True))
+            structural = graph.graph.copy() if has_exclusions else supported
+            if has_exclusions:
+                for _, _, data in structural.edges(data=True):
+                    data['excluded'] = None
             routes = {}
             structural_routes = {}
             exclusions = {}
@@ -172,14 +224,19 @@ class Analyzer:
                     cut_routes = self._unsupported(graph, supported, start, end, retained, deadline)
                     excluded = self._excluded_cuts(graph, start, end)
                     if rs or sr or cut_routes or excluded:
-                        routes[input_name, output_name] = coalesce(rs + cut_routes)
+                        routes[input_name, output_name] = self._coalesce(rs + cut_routes)
                         structural_routes[input_name, output_name] = sr
                         exclusions[input_name, output_name] = excluded
-                        before = nx.descendants(structural, start) | {start}
-                        after = nx.ancestors(structural, end) | {end}
-                        local_exclusions[input_name, output_name] = [deepcopy(data['excluded'])
-                            for u, v, data in graph.graph.edges(data=True)
-                            if data.get('excluded') and u in before and v in after]
+                        before = self._reach(structural, start) if has_exclusions else set()
+                        after = self._reach(structural, end, reverse=True) if has_exclusions else set()
+                        local_exclusions[input_name, output_name] = []
+                        if has_exclusions:
+                            local_exclusions[input_name, output_name] = [deepcopy(data['excluded'])
+                                for u, v, data in graph.graph.edges(data=True)
+                                if data.get('excluded') and u in before and v in after]
+                            local_exclusions[input_name, output_name] += [deepcopy(item)
+                                for u, v, data in graph.graph.edges(data=True) for item in data.get('refined_exclusions', [])
+                                if u in before and v in after]
             condensed, recurrent = classify_sccs(supported)
             result = dict(module=key, graph=graph, routes=routes, structural=structural_routes,
                           instances=instance_results, exclusions=exclusions, local_exclusions=local_exclusions,
@@ -198,8 +255,20 @@ class Analyzer:
         """Return the conservative base/parameter/body/revision sharing key."""
         return self.identities.key(module)
 
+    def _supported(self, model):
+        supported = model.graph.copy()
+        supported.remove_edges_from([(a, b) for a, b, d in supported.edges(data=True) if d.get('excluded')])
+        return supported
+
     def _bind(self, child, instance, clock):
+        resolved_domains = {}
+
         def bind_domain(domain):
+            if domain not in resolved_domains:
+                resolved_domains[domain] = resolve_domain(domain)
+            return resolved_domains[domain]
+
+        def resolve_domain(domain):
             source, edge = domain
             if source in child['clock_port_sources']:
                 port, position = child['clock_port_sources'][source]
@@ -215,10 +284,10 @@ class Analyzer:
                 segments = ()
                 for segment in route.segments:
                     r = Route(segments=(replace(segment, domain=bind_domain(segment.domain)),))
-                    segments = join(Route(segments=segments), r).segments
+                    segments = self._join(Route(segments=segments), r).segments
                 bound.append(replace(route, segments=segments,
                     unordered_domains=frozenset(bind_domain(d) for d in route.unordered_domains)))
-            result[pair] = coalesce(bound)
+            result[pair] = self._coalesce(bound)
         return result
 
     def bind_instance_clocks(self, module, *, parent, connections, instance_name):
@@ -228,15 +297,15 @@ class Analyzer:
         The caller supplies actual IR pin connections, never inferred nets.
         """
         shared = self._shared(module)
-        instance = dict(name=instance_name, connections=connections)
+        instance = dict(name=instance_name, module=module, connections=connections)
         bound = self._bind(shared, instance, ClockResolver(self.modules[parent]))
-        pairs = {a + '->' + b: summarize(routes) for (a, b), routes in bound.items()}
+        pairs = {a + '->' + b: self.summarize(routes) for (a, b), routes in bound.items()}
         for pair in pairs.values():
             scope_domains(pair, parent)
         return dict(module=module, label='parent context not applied', pairs=pairs)
 
     def _propagate(self, graph, start, deadline):
-        condensed, recurrent = classify_sccs(graph)
+        condensed, recurrent = self._components(graph)
         mapping = condensed.graph['mapping']
         states = defaultdict(list)
         states[start] = [Route()]
@@ -248,71 +317,102 @@ class Analyzer:
                 continue
             cyclic = component in recurrent
             if cyclic:
-                internal = graph.subgraph(component).copy()
-                for _, _, data in internal.edges(data=True):
-                    options = edge_routes(data)
-                    data['cost'] = min((r.depth for r in options), default=0)
                 transfers = defaultdict(list)
                 for entry, values in entries:
                     self.check(deadline)
-                    _, paths = nx.single_source_dijkstra(internal, entry, weight='cost')
-                    for exit_node, path in paths.items():
-                        additions = [Route()]
-                        for a, b in zip(path, path[1:]):
-                            options = edge_routes(internal[a][b])
-                            minimum = min((r.depth for r in options), default=0)
-                            additions = coalesce(join(l, r) for l in additions for r in options if r.depth == minimum)
-                        # All registers/conditions in a recurrent SCC can
-                        # participate in its history even when absent from the
-                        # shortest entry/exit traversal.
-                        local = [r for _, _, d in internal.edges(data=True) for r in edge_routes(d)]
-                        domains = {s.domain for r in local for s in r.segments}
-                        gates = frozenset(g for r in local for g in r.gates)
-                        enables = frozenset(e for r in local for e in r.enables)
-                        terms = frozenset(t for r in local for t in r.terms)
-                        for value in values:
-                            for addition in additions:
-                                segments = list(addition.segments)
-                                for domain in (sorted(domains, key=str) if len(domains) == 1 else []):
-                                    if not any(s.domain == domain for s in segments):
-                                        segments.append(Segment(domain, 0))
-                                segments = tuple(replace(s, recurrent=True,
-                                    enables=s.enables | frozenset(e for r in local for ds in r.segments
-                                                                  if ds.domain == s.domain for e in ds.enables))
-                                                 for s in segments)
-                                addition = replace(addition, segments=segments, recurrent=True,
-                                                   gates=addition.gates | gates, enables=addition.enables | enables,
-                                                   terms=addition.terms | terms)
-                                if len(domains) > 1:
-                                    # An SCC can repeat a domain order without
-                                    # bound. Preserve shortest-route segments,
-                                    # list other domains without inventing an
-                                    # ordered walk or a combined clock claim.
-                                    addition = replace(addition, unordered_domains=frozenset(domains),
-                                        cuts=addition.cuts + (Cut('cdc', 'recurrent SCC', None,
-                                                                 'recurrence spans different timing domains'),))
-                                transfers[exit_node].append(join(value, addition))
+                    for exit_node, additions in self._transfers(graph, component, entry, deadline).items():
+                        transfers[exit_node].extend(self._join(value, addition)
+                            for value in values for addition in additions)
                 for node, values in transfers.items():
-                    states[node] = coalesce(values)
+                    states[node] = self._coalesce(values)
             for node in sorted(component):
-                states[node] = coalesce(states[node])
+                states[node] = self._coalesce(states[node])
                 for successor, data in graph[node].items():
                     if mapping[successor] == component_id:
                         continue
-                    states[successor] = coalesce(states[successor] +
-                        [join(left, right) for left in states[node] for right in edge_routes(data)])
+                    states[successor] = self._coalesce(states[successor] +
+                        [self._join(left, right) for left in states[node] for right in self._edge_routes(data)])
         return states
+
+    def _transfers(self, graph, component, entry, deadline):
+        internal, local = self._internal(graph, component)
+        domains = {s.domain for r in local for s in r.segments}
+        gates = frozenset(g for r in local for g in r.gates)
+        enables = frozenset(e for r in local for e in r.enables)
+        terms = frozenset(t for r in local for t in r.terms)
+        domain_enables = {d: frozenset(e for r in local for s in r.segments
+                                      if s.domain == d for e in s.enables) for d in domains}
+        result = {}
+        raw = {entry: [Route()]}
+        paths = self._shortest(internal, entry)
+        for exit_node, path in sorted(paths.items(), key=lambda item: len(item[1])):
+            self.check(deadline)
+            additions = raw[entry]
+            if len(path) > 1:
+                a, b = path[-2:]
+                options = self._edge_routes(internal[a][b])
+                minimum = min((r.depth for r in options), default=0)
+                additions = self._coalesce(self._join(l, r) for l in raw[a]
+                                          for r in options if r.depth == minimum)
+                raw[exit_node] = additions
+            annotated = []
+            for addition in additions:
+                segments = list(addition.segments)
+                for domain in (sorted(domains, key=str) if len(domains) == 1 else []):
+                    if not any(s.domain == domain for s in segments):
+                        segments.append(Segment(domain, 0))
+                segments = tuple(replace(s, recurrent=True,
+                    enables=domain_enables[s.domain])
+                                 for s in segments)
+                addition = self._recurrence(replace(addition, segments=segments, recurrent=True,
+                    gates=gates, enables=enables, terms=terms))
+                if len(domains) > 1:
+                    addition = replace(addition, unordered_domains=frozenset(domains),
+                        cuts=addition.cuts + (Cut('cdc', 'recurrent SCC', None,
+                                                 'recurrence spans different timing domains'),))
+                annotated.append(addition)
+            result[exit_node] = annotated
+        return result
+
+    def _components(self, graph):
+        return classify_sccs(graph)
+
+    def _internal(self, graph, component):
+        internal = graph.subgraph(component).copy()
+        local = []
+        for _, _, data in internal.edges(data=True):
+            options = self._edge_routes(data)
+            local.extend(options)
+            data['cost'] = min((r.depth for r in options), default=0)
+        return internal, local
+
+    def _shortest(self, graph, entry):
+        return nx.single_source_dijkstra(graph, entry, weight='cost')[1]
+
+    def _recurrence(self, route):
+        return route
+
+    def _relation(self, model, graph):
+        relation = graph.copy()
+        relation.add_edges_from((a, b) for a, b, _ in model.cuts)
+        return relation
+
+    def _reach(self, graph, node, *, reverse=False):
+        return (nx.ancestors(graph, node) if reverse else nx.descendants(graph, node)) | {node}
+
+    def _cut_tail(self, tail):
+        if tail.segments:
+            return replace(tail, segments=(replace(tail.segments[0], boundary=True),) + tail.segments[1:])
+        return tail
 
     def _unsupported(self, model, graph, start, end, prefixes, deadline):
         if not model.cuts:
             return []
         # Reachability closure includes unsupported relations solely to detect
         # dependencies through multiple cuts. It is never used for timing/SCC.
-        relation = graph.copy()
-        for a, b, _ in model.cuts:
-            relation.add_edge(a, b)
-        before = nx.descendants(relation, start) | {start}
-        after = nx.ancestors(relation, end) | {end}
+        relation = self._relation(model, graph)
+        before = self._reach(relation, start)
+        after = self._reach(relation, end, reverse=True)
         result = []
         for a, b, cut in model.cuts:
             self.check(deadline)
@@ -326,17 +426,16 @@ class Analyzer:
                 # There is another cut before the output; do not fabricate a
                 # timed suffix or a finite total through either missing region.
                 tails = [Route()]
+            tails = [self._cut_tail(tail) for tail in tails]  # independent of the head
             for head in heads:
                 marker = Cut(cut['via'], cut['element'], None if head.recurrent or unknown_prefix else head.depth, cut['reason'])
                 for tail in tails:
-                    if tail.segments:
-                        tail = replace(tail, segments=(replace(tail.segments[0], boundary=True),) + tail.segments[1:])
                     child = cut.get('route')
                     if child:
-                        result.append(join(join(head, child), tail))
+                        result.append(self._join(self._join(head, child), tail))
                     else:
-                        result.append(replace(join(head, tail), cuts=head.cuts + (marker,) + tail.cuts))
-        return coalesce(result)
+                        result.append(replace(self._join(head, tail), cuts=head.cuts + (marker,) + tail.cuts))
+        return self._coalesce(result)
 
     def _excluded_cuts(self, model, start, end):
         """Local constant evidence only; never infer contradictory aliases."""
@@ -362,9 +461,12 @@ class Analyzer:
             for u, v, data in model.graph.edges(data=True):
                 term = data.get('excluded')
                 if term and ((u in before and v in prefix_after) or (u in suffix_before and v in after)):
-                    contradictions.append(dict(net=term['net'], value=term['value']))
+                    if 'net' in term:
+                        contradictions.append(dict(net=term['net'], value=term['value']))
+                    else:
+                        contradictions.extend(deepcopy(term.get('contradiction', [])))
                     evidence.append(term['evidence'])
-            if contradictions:
+            if contradictions or evidence:
                 result.append(dict(via=cut['via'], element=cut['element'], contradiction=contradictions,
                                    evidence=evidence))
         return result
@@ -374,8 +476,8 @@ class Analyzer:
         shared = self._shared(key)
         pairs = {}
         for (a, b), routes in shared['routes'].items():
-            pair = summarize(routes)
-            pair['excluded_routes'] = shared['exclusions'].get((a, b), [])
+            pair = self.summarize(routes)
+            pair['excluded_routes'] = pair.get('excluded_routes', []) + shared['exclusions'].get((a, b), [])
             pair['local_exclusions'] = shared['local_exclusions'].get((a, b), [])
             structural = shared['structural'].get((a, b), [])
             pair['structural_delays'] = (None if any(r.recurrent for r in structural)
@@ -494,6 +596,9 @@ def summarize(routes):
         structural_delays=None if recurrent or any(r.cuts for r in routes) else sorted({r.depth for r in routes}),
         modeled_delays=modeled_delays, unmodeled_routes=unmodeled, excluded_routes=[], reasons=reasons,
         first_influence=first, history='unbounded' if recurrent else None,
+        # Earliest effect over modeled routes only; overall first_influence stays
+        # withheld while an unmodeled (memory/CDC/blackbox/split) route exists.
+        modeled_first_influence=min((r.depth for r in modeled), default=None),
         acyclic_delays=sorted({r.depth for r in modeled if not r.recurrent}),
         recurrent=recurrent, enables=enables, gates=gates, modeled_gates=sorted({g for r in modeled for g in r.gates}),
         gated=bool(gates), conditions=[], condition_timing_label='condition timing not analyzed',

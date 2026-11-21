@@ -108,10 +108,18 @@ class ModuleGraph:
         return node
 
     def arc(self, start, end, *, weight=0, domain=None, enables=(), gates=(),
-            excluded=None, routes=None, terms=()):
+            excluded=None, routes=None, terms=(), literal_terms=()):
         self.graph.add_edge(start, end, weight=weight, domain=domain,
                             enables=tuple(enables), gates=tuple(gates),
-                            excluded=excluded, routes=routes, terms=tuple(terms))
+                            excluded=excluded, routes=routes, terms=tuple(terms),
+                            literal_terms=tuple(literal_terms))
+
+    def literal(self, bits, value):
+        # Literal refinement may use the select itself, never the names of
+        # leaves of a logic cone (those remain unindexed gate annotations).
+        if len(bits) != 1 or isinstance(bits[0], str):
+            return ()
+        return ((self.names.text(bits), str(value), 0),)
 
     def term(self, bits, value):
         name = self.names.text(bits)
@@ -255,7 +263,9 @@ class ModuleGraph:
                     enables, enable_excluded = self.term(enable_bits, active)
                     excluded = excluded or enable_excluded
                 self.arc(d, q, weight=1, domain=domain, enables=enables, excluded=excluded,
-                         gates=gates, terms=terms)
+                         gates=gates, terms=terms,
+                         literal_terms=(self.literal(absorbed['bits'], absorbed['value']) if absorbed else ()) +
+                                       (self.literal(enable_bits, active) if enabled else ()))
                 if absorbed and gates:
                     select = self.pin((name, 'gate'), absorbed['bits'], 'input', kind='control')
                     self.arc(select, q, weight=1, domain=domain, enables=enables)
@@ -315,7 +325,9 @@ class ModuleGraph:
                             gates, excluded = self.term(c['S'], 1)
                         else:
                             gates = self.gate_names(c.get('S', []))
-                    self.arc(pins[a], pins[b], gates=gates, excluded=excluded, terms=terms)
+                    self.arc(pins[a], pins[b], gates=gates, excluded=excluded, terms=terms,
+                             literal_terms=self.literal(c.get('S', []), int(a == 'B'))
+                             if kind == '$mux' and a in {'A', 'B'} else ())
         self.add_memories()
         wiring = defaultdict(set)
         for bit in sorted(self.sources):
@@ -354,7 +366,8 @@ class ModuleGraph:
                         self.clock_provenance[port['id']] = dict(
                             clock=self.names.text(port['clock_bits']), edge=port['edge'], resolved=domain)
                     enables, excluded = self.term(port['enable_bits'], 1) if sync and port['enable_bits'] else ((), None)
-                    self.arc(addr, node, weight=int(sync), domain=domain, enables=enables, excluded=excluded)
+                    self.arc(addr, node, weight=int(sync), domain=domain, enables=enables, excluded=excluded,
+                             literal_terms=self.literal(port['enable_bits'], 1) if sync else ())
                     if sync and enables:
                         en = self.pin((port['id'], 'en'), port['enable_bits'], 'input', kind='control')
                         self.arc(en, node, weight=1, domain=domain)

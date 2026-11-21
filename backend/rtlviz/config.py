@@ -12,7 +12,7 @@ CATEGORIES = {
     'top': 'semantic', 'files': 'semantic', 'include_dirs': 'semantic',
     'defines': 'semantic', 'params': 'semantic', 'stubs': 'semantic',
     'blackbox_primitives': 'semantic', 'frontend': 'semantic', 'split_modules': 'semantic',
-    'regmap': 'semantic',
+    'regmap': 'semantic', 'large_designs': 'run',
     'clock_groups': 'assumptions', 'standalone_params': 'assumptions',
     'port_qformats': 'assumptions', 'clocks': 'assumptions',
     'working_top': 'scope', 'scope_mode': 'scope', 'boundary_root': 'scope',
@@ -36,7 +36,7 @@ def unavailable_features(values, *, allow_regmap=False, allow_warnings=False):
     keys = sorted(DEFERRED.intersection(values))
     if allow_regmap and 'regmap' in keys:
         keys.remove('regmap')
-    if allow_warnings and 'clock_groups' in keys:
+    if (allow_warnings or values.get('large_designs')) and 'clock_groups' in keys:
         keys.remove('clock_groups')
     if isinstance(values.get('working_top'), str) and '.' in values['working_top']:
         keys.append('inherited working_top')
@@ -51,13 +51,17 @@ def effective_config(values):
                   output_dir='docs/rtlviz'), **values}
 
 
-def load_config(path: Path, *, allow_regmap=False, allow_warnings=False) -> dict:
+def load_config(path: Path, *, allow_regmap=False, allow_warnings=False, allow_large_designs=False) -> dict:
     try:
         values = yaml.safe_load(path.read_text()) or {}
     except (OSError, yaml.YAMLError) as error:
         raise ConfigError(f'{path}: {error}') from error
     if not isinstance(values, dict):
         raise ConfigError(f'{path}: config must be a mapping')
+    if allow_large_designs:
+        values['large_designs'] = True
+    if 'large_designs' in values and type(values['large_designs']) is not bool:
+        raise ConfigError(f'{path}: large_designs [v2] must be a boolean')
     unknown = set(values) - CATEGORIES.keys()
     if unknown:
         # PyYAML marks identify the actual key instead of an unlocated message.
@@ -109,7 +113,7 @@ def load_config(path: Path, *, allow_regmap=False, allow_warnings=False) -> dict
                                      any(not isinstance(c, str) for c in spec['cells'])))):
             raise ConfigError(f'{path}: blocks entries accept only label and cells')
     validate_clocks(values.get('clocks', {}), path)
-    if allow_warnings and 'clock_groups' in values:
+    if (allow_warnings or values.get('large_designs')) and 'clock_groups' in values:
         document = yaml.compose(path.read_text())
         line = next(key.start_mark.line + 1 for key, _ in document.value if key.value == 'clock_groups')
         list(clock_group_members(values['clock_groups'], f'{path}:{line}'))
