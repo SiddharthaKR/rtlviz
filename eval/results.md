@@ -65,3 +65,66 @@ out.
     grade.
 
 The user decides whether to start Milestone 3 (P6, large designs).
+
+---
+
+# Hard set on the full PyRPL design (2026-11-21, requested by the user)
+
+Ten harder questions (`hard-questions.md`) cover instance-level, cross-module
+and bus facts in the full PyRPL design:
+- PID timing with the filter off and on
+- the inverted sync-pause semantics
+- dsp readback mux extension
+- adder-tree depth
+- input routing codes
+- per-instance differential tie-off
+- 64-bit timestamp tearing
+- the PLL-related clock crossing
+- integrator write/readback semantics
+
+The reviewer verified the key (`hard-answer-key.md`) line by line in the RTL.
+One key error (H10: the integrator loads one edge after the write, not two)
+was found during grading. Both runs had it right, and the key was corrected
+before scoring.
+
+| # | Topic | A (no rtlviz) | B (rtlviz CLI) |
+|---|---|---|---|
+| H1 | pid0 P/I timing, filter off (4 / 5, recurrent) | 1 | 1 |
+| H2 | filter on: ≥12, recurrent IIR | 1 | 1 |
+| H3 | pause runs when sync LOW; 0x4030000C←0xFE; P→0, I holds | 1 | 1 |
+| H4 | 0x...0010 readbacks, zero-extended | 1 | 1 |
+| H5 | pid0 → dat_a_o = 5 clocks; 0x40300004←1 | 1 | 1 |
+| H6 | 0x40370000←12 (DAC1); 15 = zero | 1 | 1 |
+| H7 | differential error: pid0 − pid1; pid2 − 0 | 1 | 1 |
+| H8 | 64-bit ctr_value not atomic (0x15C/0x160) | 1 | 1 |
+| H9 | different nets, same PLL div 8 / phase 0 → 1 cycle, with evidence | 1 | 1 |
+| H10 | set_ival + ival_write same edge, load next edge; read = live int_shr, sign-extended | 1 | 1 |
+| | **Total** | **10 / 10** | **10 / 10** |
+
+| | Tokens | Tool calls | Wall time |
+|---|---|---|---|
+| A: no rtlviz | 94,429 | 13 | 175 s |
+| B: rtlviz CLI | 145,136 | 28 | 262 s |
+
+## What the hard set shows
+- **No score gain from rtlviz on these questions; it cost about 1.5× the
+  tokens and time.** A strong agent reading about 1,000 lines of
+  well-commented RTL gets these right without the tool.
+- **rtlviz failed exactly where it should have helped most:**
+  - DSP timing: `path` on red_pitaya_dsp timed out even with
+    `--timeout 800`, and deep mode is v1-disabled.
+  - Top-level timing is unavailable.
+  - `warnings --config` crashed on pyslang 11 (`VariableDeclarator`). The
+    reviewer has since fixed this in P10.
+  - Run B fell back to reading the RTL for H5 and H9.
+- **Where rtlviz added confidence:** the PID first-influence/recurrence
+  numbers (H1/H2), the register-map extension semantics (H4, H10: the
+  sign-copy bits) and the aliasing of 0x403x000C (H3).
+- **What to change:**
+  - Making full-design timing finish on PyRPL is the main gap. That is
+    Milestone 3 / P6 large-design work.
+  - Make CLI options consistent (`fsm --out`).
+  - A question set that measures the tool's value needs designs too large or
+    too obscure to read in a few minutes, or questions that need whole-design
+    enumeration (e.g. "list every register R/W with its reset value", "every
+    CDC in the top").
