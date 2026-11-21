@@ -16,7 +16,7 @@ class JsonArgumentParser(argparse.ArgumentParser):
     def error(self, message):
         deferred = ('--deep', '--no-budget', '--background', '--require-complete',
                     '--scope-mode', '--boundary-root', '--clock-groups')
-        if any(flag in message for flag in deferred):
+        if any(flag in message for flag in deferred) and 'diff' not in sys.argv[1:2]:
             raise ConfigError(message + ': unavailable in v1')
         raise FrontendError(message)
 
@@ -24,6 +24,13 @@ class JsonArgumentParser(argparse.ArgumentParser):
 def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
+    diff = sub.add_parser('diff', help='Compare persisted facts [v2]')
+    diff.add_argument('module')
+    diff.add_argument('--against', default='HEAD')
+    diff.add_argument('--snapshot', type=Path, help='Explicit current snapshot')
+    diff.add_argument('--facts-dir', type=Path, default=Path('.rtlviz/facts'))
+    diff.add_argument('--scope', choices=['full', 'subtree', 'standalone'])
+    diff.add_argument('--boundary-root')
     query_commands = {'path', 'cone', 'load'}
     for command in ('elaborate', 'gen', 'regmap', 'warnings', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load', 'lint'):
         cli = sub.add_parser(command)
@@ -59,6 +66,8 @@ def main() -> int:
             cli.add_argument('--require-fresh', action='store_true')
             cli.add_argument('--fresh-timeout', type=float)
         if command in ('gen', 'regmap'):
+            cli.add_argument('--facts-diff', action='store_true', help='Add Changes since last commit [v2]')
+            cli.add_argument('--facts-dir', type=Path, default=Path('.rtlviz/facts'))
             cli.add_argument('--regmap', action='store_true', help='Enable P8 register maps [v2]')
             cli.add_argument('--driver-dir', type=Path, help='PyRPL hardware_modules directory [v2]')
             cli.add_argument('--bus-base', type=lambda value: int(value, 0), help='User-supplied CPU bus base [v2]')
@@ -87,6 +96,10 @@ def main() -> int:
             cli.add_argument('--analysis-timeout', type=float, default=5.0)
     try:
         args = parser.parse_args()
+        if args.command == 'diff':
+            from .facts_store import run_diff
+            print(json.dumps(run_diff(args)))
+            return 0
         if args.command in query_commands:
             if args.deep or args.no_budget or args.background or (args.require_complete and args.format != 'compact') or args.fsm:
                 raise ConfigError('deep analysis, background refinement and FSM query refinement are unavailable in v1')
@@ -254,6 +267,8 @@ def main() -> int:
             response, failure = generate(files, top=top, out_dir=out, scope=scope,
                                          config_snapshot=config, top_selection=selection, include_fsm=args.fsm,
                                          regmap_options=regmap_options,
+                                         facts_diff=args.facts_diff,
+                                         facts_dir=args.facts_dir,
                                          require_fresh=args.require_fresh, **options)
             response.update(top_selection=selection, unresolved_modules=missing,
                             generated_stubs=generated_stubs,
@@ -302,6 +317,9 @@ def main() -> int:
                  else 'yosys')
         location = getattr(exc, 'src', {})
         command_name = getattr(locals().get('args'), 'command', None)
+        if command_name == 'diff' or (command_name is None and 'diff' in sys.argv[1:2]):
+            stage = 'facts'
+            location = dict(file=str(getattr(locals().get('args'), 'snapshot', None) or 'facts'), line=0)
         if command_name in query_commands | {'regmap', 'warnings', 'lint'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap', 'warnings', 'lint'})):
             if not isinstance(exc, (FrontendError, ConfigError)):
                 stage = command_name if command_name in {'regmap', 'warnings', 'lint'} else 'query'

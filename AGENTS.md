@@ -38,3 +38,8 @@ reported lines with targeted edits; never rewrite a whole file to fix an error.
 Keep `.rtlviz/attempts.md`: per attempt, what was changed and which errors
 remain. Stop and ask the user if the same error (code + line) appears twice,
 or after 4 attempts.
+
+Facts diff (P14): after editing RTL, run `.venv/bin/python -m rtlviz gen ...`
+then `rtlviz diff <module> [--against HEAD|<snapshot>]` (or the MCP tool
+`rtl_facts_diff`) and confirm every reported change is intended before
+reporting done.

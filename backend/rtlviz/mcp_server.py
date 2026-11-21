@@ -120,6 +120,46 @@ def register_facts_diff(handler, description, input_schema):
     mcp.tool('rtl_facts_diff', description, handler, input_schema)
 
 
+FACTS_DIFF_ARGUMENTS = {
+    'module': dict(type='string', description='Module or full-design instance path.'),
+    'against': dict(type='string', default='HEAD', description='HEAD or a snapshot file path.'),
+    'snapshot': dict(type='string', description='Explicit current snapshot file.'),
+    'facts_dir': dict(type='string', default='.rtlviz/facts'),
+    'scope': dict(type='string', enum=['full', 'subtree', 'standalone']),
+    'boundary_root': dict(type='string'),
+}
+
+
+def _facts_diff(**arguments):
+    """P14 facts diff: read-only, never re-elaborates (see facts_store.run_diff)."""
+    from argparse import Namespace
+    from pathlib import Path
+    from .facts_store import run_diff
+    unknown = sorted(set(arguments) - set(FACTS_DIFF_ARGUMENTS))
+    if unknown or not arguments.get('module'):
+        raise ToolError('rtl_facts_diff: requires module' + (f'; unknown argument(s): {", ".join(unknown)}' if unknown else ''))
+    options = {**{k: v.get('default') for k, v in FACTS_DIFF_ARGUMENTS.items()}, **arguments}
+    try:
+        with redirect_stdout(sys.stderr):
+            result = run_diff(Namespace(module=options['module'], against=options['against'],
+                                        snapshot=Path(options['snapshot']) if options['snapshot'] else None,
+                                        facts_dir=Path(options['facts_dir']), scope=options['scope'],
+                                        boundary_root=options['boundary_root']))
+    except (OSError, ValueError, KeyError) as exc:
+        raise ToolError(str(exc)) from exc
+    lines = [f"facts diff {result['identity'].get('instance_path')} "
+             f"(scope {result['identity'].get('scope_mode')}); against {options['against']}"]
+    lines += [f'- {line}' for line in result.get('human', [])] or ['- no RTL fact changes']
+    lines += [f"skipped {s['fact']}: {s['reason']}" for s in result.get('skipped', [])]
+    return cap_text('\n'.join(lines))
+
+
+register_facts_diff(_facts_diff, 'P14 facts diff since HEAD or a snapshot: changed facts only, '
+                    '"analysis refined" separately, skipped comparisons with reasons.',
+                    dict(type='object', properties=FACTS_DIFF_ARGUMENTS, required=['module'],
+                         additionalProperties=False))
+
+
 def _result(request_id, result):
     return dict(jsonrpc='2.0', id=request_id, result=result)
 

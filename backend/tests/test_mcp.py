@@ -54,7 +54,7 @@ def test_tools_in_process():
     async def check():
         names = {t.name for t in await mcp.list_tools()}
         assert names == {'rtl_ports', 'rtl_cone', 'rtl_path', 'rtl_regmap',
-                         'rtl_summary', 'rtl_lint', 'rtl_fsm', 'rtl_warnings'}
+                         'rtl_summary', 'rtl_lint', 'rtl_fsm', 'rtl_warnings', 'rtl_facts_diff'}
         from rtlviz.mcp_server import ToolError
         with pytest.raises(ToolError, match='missing_p9.sv'):
             await mcp.call_tool('rtl_ports', {'files': ['missing_p9.sv'], 'top': 'tiny'})
@@ -85,7 +85,7 @@ def test_stdio_client(tmp_path):
     init = responses[1]['result']
     assert init['protocolVersion'] == '2024-11-05' and 'tools' in init['capabilities']
     tools = responses[2]['result']['tools']
-    assert len(tools) == 8 and all(t['inputSchema']['type'] == 'object' for t in tools)
+    assert len(tools) == 9 and all(t['inputSchema']['type'] == 'object' for t in tools)
     assert responses[3]['result']['isError'] and 'missing_p9.sv:0' in responses[3]['result']['content'][0]['text']
     path = responses[4]['result']
     assert not path['isError'], path and 'misaligned' in path['content'][0]['text']
@@ -282,3 +282,28 @@ def test_compact_cli_json(tmp_path):
     assert run.returncode == 0, run.stderr
     got = json.loads(run.stdout)
     assert 'PATH' in got['compact'] and 'mermaid' not in got['compact']
+
+
+def test_facts_diff_tool_reports_pipeline_change(tmp_path):
+    from rtlviz.generate import generate
+    from rtlviz.facts_store import FactsStore
+    import rtlviz.mcp_server as server
+    rtl = tmp_path / 'two_stage.sv'
+    rtl.write_text((ROOT / 'examples/tiny/two_stage.sv').read_text())
+    facts = tmp_path / 'facts'
+    def gen():
+        response, failure = generate([rtl], top='two_stage', frontend='verilog', out_dir=tmp_path / 'pages',
+                                     cache_dir=tmp_path / 'cache', facts_dir=facts)
+        assert failure is None, response
+    gen()
+    baseline = tmp_path / 'baseline.json'
+    baseline.write_text(json.dumps(FactsStore(facts).latest('two_stage')) + '\n')
+    s = rtl.read_text().replace('  logic [W:0] a;', '  logic [W:0] a;\n  logic [W-1:0] z_pipe;')
+    s = s.replace("begin a <= '0; b <= '0; end", "begin a <= '0; b <= '0; z_pipe <= '0; end")
+    rtl.write_text(s.replace('b <= a * z;', 'z_pipe <= z;\n      b <= a * z_pipe;'))
+    gen()
+    text = asyncio.run(server.mcp.call_tool('rtl_facts_diff', dict(
+        module='two_stage', against=str(baseline), facts_dir=str(facts))))[0].text
+    assert 'z_pipe' in text and 'z->b' in text and 'aligned' in text, text
+    with pytest.raises(server.ToolError):
+        asyncio.run(server.mcp.call_tool('rtl_facts_diff', {}))

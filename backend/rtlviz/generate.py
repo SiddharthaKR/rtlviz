@@ -137,16 +137,18 @@ def failed_design(previous, *, top, request, error):
 
 def generate(files, *, top, out_dir, scope='full', config_snapshot=None,
              require_fresh=False, top_selection=None, include_fsm=False, inventory_only=False,
-             regmap_options=None, **options):
+             regmap_options=None, facts_diff=False, facts_dir=None, **options):
     with publication_lock(Path(out_dir).resolve()):
         return _generate(files, top=top, out_dir=out_dir, scope=scope,
                          config_snapshot=config_snapshot, require_fresh=require_fresh,
                          top_selection=top_selection, include_fsm=include_fsm,
-                         inventory_only=inventory_only, regmap_options=regmap_options, **options)
+                         inventory_only=inventory_only, regmap_options=regmap_options,
+                         facts_diff=facts_diff, facts_dir=facts_dir, **options)
 
 
 def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None,
-              include_fsm=False, inventory_only=False, regmap_options=None, **options):
+              include_fsm=False, inventory_only=False, regmap_options=None, facts_diff=False,
+              facts_dir=None, **options):
     out = Path(out_dir).resolve()
     previous = None
     saved = out / 'design_ir.json'
@@ -176,7 +178,8 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
             design['config_snapshot'] = config_snapshot or {}
             if inventory_only:
                 return design, None
-            return publish_inventory(design, out, top, top_selection, options, None, require_fresh, regmap_options)
+            return publish_inventory(design, out, top, top_selection, options, None, require_fresh,
+                                     regmap_options, facts_diff, facts_dir)
         result = elaborate(files, top=top, **options)
         design = load_design(result, top=top, scope=scope).to_dict()
         if include_fsm:
@@ -221,10 +224,12 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
         if failure:
             raise failure  # Query publication never silently uses retained stale facts.
         return design, None
-    return publish_inventory(design, out, top, top_selection, options, failure, require_fresh, regmap_options)
+    return publish_inventory(design, out, top, top_selection, options, failure, require_fresh,
+                             regmap_options, facts_diff, facts_dir)
 
 
-def publish_inventory(design, out, top, top_selection, options, failure, require_fresh, regmap_options=None):
+def publish_inventory(design, out, top, top_selection, options, failure, require_fresh,
+                      regmap_options=None, facts_diff=False, facts_dir=None):
     design['top_selection'] = top_selection
     design['unresolved_modules'] = options.get('missing_modules', {})
     design.pop('register_map', None)
@@ -235,6 +240,9 @@ def publish_inventory(design, out, top, top_selection, options, failure, require
         design['register_map'] = dict(modules={}, entries=[], disclosures=[
             'Register map unavailable: elaboration failed; retained inventory is not current register-map evidence.'],
             frontend=design.get('frontend'), split_results=design.get('split_results', []))
+    from .facts_store import publish_facts
+    publish_facts(design, directory=facts_dir or Path('.rtlviz/facts'),
+                  cache_dir=options.get('cache_dir'), page_changes=facts_diff)
     pages = render_design(design, out)
     stale = design['status'] != 'fresh'
     response = dict(status='error' if failure or (require_fresh and stale) else 'ok',

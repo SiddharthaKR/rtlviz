@@ -187,9 +187,20 @@ def render_module(design, key, module, pages, out, sections=None):
                                             'paths', 'warn')})
         if 'register_map' in design:
             parts['regmap'] = '## Register map [v2]\n\nUnavailable: elaboration failed.'
+    if 'facts_changes' in design:
+        entries = design['facts_changes'].get(key, [])
+        lines = ['## Changes since last commit', '']
+        for entry in entries:
+            lines += [f'Scope: {escape(entry["scope_mode"])}; boundary_root: '
+                      f'{escape(entry["boundary_root"])}; instance: {escape(entry["instance_path"])}', '']
+            lines += ['- ' + escape(line) for line in entry['lines']]
+            lines.append('')
+        parts['facts_diff'] = '\n'.join(lines)
     generated = {name: region(name, value).encode() for name, value in parts.items()}
     path = Path(pages[key])
     prior = path if path.exists() else out / '.retired' / path.name
+    if 'facts_changes' not in design and prior.exists() and b'<!-- GEN:BEGIN facts_diff -->' in prior.read_bytes():
+        generated['facts_diff'] = region('facts_diff', '').encode()
     if 'register_map' not in design and prior.exists() and b'<!-- GEN:BEGIN regmap -->' in prior.read_bytes():
         generated['regmap'] = region('regmap', '## Register map [v2]\n\nUnavailable: enable gen --regmap.').encode()
     if prior.exists():

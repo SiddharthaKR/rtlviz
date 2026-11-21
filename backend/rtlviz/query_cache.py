@@ -61,7 +61,7 @@ def decode(value):
     return graph
 
 
-def shared_analyzer(design, cache_dir):
+def shared_analyzer(design, cache_dir, *, timeout=5.0):
     """Reuse symbolic P5a analyses across endpoints and presentation changes."""
     from .analysis.register_depth import Analyzer
     directory = Path(__file__).parent
@@ -71,7 +71,7 @@ def shared_analyzer(design, cache_dir):
     identity = digest([design['semantic_request'], design['input_manifest'],
                        design['inventory_environment'], hashes(implementations), 'query-cache-1'])
     path = Path(cache_dir) / 'queries' / (identity + '.json')
-    analyzer = Analyzer(design)
+    analyzer = Analyzer(design, timeout=timeout)
     with publication_lock(path.parent):
         try:
             analyzer.cache = decode(json.loads(path.read_text(encoding='utf-8')))
