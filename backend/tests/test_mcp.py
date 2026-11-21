@@ -1,6 +1,7 @@
 """P9: compact fact projection and actual MCP transports (WSL toolchain)."""
 import asyncio
 import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -307,3 +308,46 @@ def test_facts_diff_tool_reports_pipeline_change(tmp_path):
     assert 'z_pipe' in text and 'z->b' in text and 'aligned' in text, text
     with pytest.raises(server.ToolError):
         asyncio.run(server.mcp.call_tool('rtl_facts_diff', {}))
+
+
+def test_page_text_offsets_cover_everything_once():
+    from rtlviz.compact import page_text
+    text = '\n'.join(f'FACT {i} ' + 'x' * 90 for i in range(400))
+    seen, offset = [], 0
+    while True:
+        page = page_text(text, offset)
+        assert len(page) <= 8000
+        body = [l for l in page.split('\n') if l.startswith('FACT')]
+        seen += body
+        m = re.search(r'offset=(\d+)', page)
+        if not m:
+            break
+        offset = int(m.group(1))
+    assert seen == text.split('\n')
+    with pytest.raises(ValueError):
+        page_text(text, 10_000)
+
+
+def test_compact_drops_anonymous_cells_but_keeps_registers_and_names():
+    text = compact(dict(nodes=[dict(name='$1.A', register=False), dict(name='$auto$ff.cc:1:slice$7.Q', register=True),
+                               dict(name='kp_reg', register=True), dict(name='error', register=False)]))
+    assert '$1.A' not in text and 'slice$7.Q' in text and 'kp_reg' in text and 'error' in text
+    assert 'NODES omitted=1' in text
+
+
+def test_warnings_signal_filter(tmp_path):
+    from rtlviz.agent_api import execute
+    report = execute('warnings', files=[str(ROOT / 'examples/tiny/cdc_acc.sv')], top='cdc_acc',
+                     signal='y', cache_dir=tmp_path / 'cache')
+    assert report['filter']['signal'] == 'y' and report['filter']['matched'] == len(report['warnings']) >= 1
+    none = execute('warnings', files=[str(ROOT / 'examples/tiny/cdc_acc.sv')], top='cdc_acc',
+                   signal='no_such_net', cache_dir=tmp_path / 'cache')
+    assert none['warnings'] == [] and none['filter']['total'] >= 1
+
+
+def test_fsm_cli_accepts_out(tmp_path):
+    run = subprocess.run([sys.executable, '-m', 'rtlviz', 'fsm', str(ROOT / 'examples/tiny/fsm_counter.sv'),
+                          '--top', 'fsm_counter', '--cache-dir', str(tmp_path / 'c'), '--out', str(tmp_path / 'o')],
+                         capture_output=True, text=True, cwd=tmp_path)
+    assert run.returncode == 0, run.stderr
+    assert json.loads((tmp_path / 'o/fsm.json').read_text())['status'] == 'ok'

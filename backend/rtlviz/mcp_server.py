@@ -15,7 +15,7 @@ import sys
 import traceback
 
 from .agent_api import execute_bounded as execute
-from .compact import cap_text, compact
+from .compact import cap_text, compact, page_text
 
 SERVER_NAME = 'rtlviz'
 SERVER_VERSION = '0.9'
@@ -46,6 +46,7 @@ ARGUMENTS = {
     'instance_path': dict(type='string', description='Full-design instance path.'),
     'tool': dict(type='string', default='auto', description='Linter: auto/verilator/iverilog.'),
     'limit': dict(type='integer', default=10, description='Maximum lint diagnostics.'),
+    'offset': dict(type='integer', default=0, description='Line offset for the next page of a truncated response.'),
 }
 DEFAULTS = {k: v.get('default') for k, v in ARGUMENTS.items()}
 
@@ -94,9 +95,13 @@ def _register(name, operation, description):
         if unknown:
             raise ToolError(f'{name}: unknown argument(s): {", ".join(unknown)}')
         options = {**DEFAULTS, **arguments}
+        offset = int(options.pop('offset') or 0)
         with redirect_stdout(sys.stderr):
             facts = execute(operation, **options)
-            text = cap_text(compact(facts))
+            try:
+                text = page_text(compact(facts), offset)
+            except ValueError as exc:
+                raise ToolError(str(exc)) from exc
         if facts.get('error') or facts.get('status') == 'error':
             raise ToolError(text)
         return text

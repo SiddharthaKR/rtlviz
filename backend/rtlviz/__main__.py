@@ -51,6 +51,8 @@ def main() -> int:
             cli.add_argument('--params', dest='param', action='append')
             cli.add_argument('--out', type=Path)
         cli.add_argument('--xilinx', action='store_true')
+        if command == 'fsm':
+            cli.add_argument('--out', type=Path, help='Also write the FSM report to OUT/fsm.json')
         if command == 'lint':  # Phase 12
             cli.add_argument('--tool', choices=['auto', 'verilator', 'iverilog'], default='auto')
             cli.add_argument('--max', dest='max_items', type=int, default=10)
@@ -301,6 +303,10 @@ def main() -> int:
             from .fsm import analyze_fsm
             report = analyze_fsm(result, work_dir=args.cache_dir / 'fsm',
                                  yosys=args.yosys, timeout=options['timeout'])
+            if args.out:
+                args.out.mkdir(parents=True, exist_ok=True)
+                (args.out / 'fsm.json').write_text(json.dumps(report, indent=2) + '\n')
+                report['written'] = str((args.out / 'fsm.json').resolve())
             print(json.dumps(report))
             return 0
         print(json.dumps(dict(status='ok', netlist=str(result.netlist),

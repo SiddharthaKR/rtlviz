@@ -113,6 +113,18 @@ def _perform(operation, design, files, top, scope, cfg, options, directory, args
         report = warnings_report(design, clock_groups=cfg.get('clock_groups', {}),
             config_location=str(args.get('config') or 'request') + ':1',
             include_dirs=options['include_dirs'], defines=options['defines'])
+        signal = args.get('signal')
+        if signal:
+            # Narrow to warnings that name the signal as a net, register or
+            # message token (exact identifier match, hierarchical tail allowed).
+            leaf = signal.rsplit('.', 1)[-1]
+            token = re.compile(r'(?<![\w$])' + re.escape(leaf) + r'(?![\w$])')
+            fields = ('input_net', 'output_net', 'net', 'source_register', 'destination_register',
+                      'source', 'destination', 'message', 'instance_path')
+            total = len(report['warnings'])
+            report['warnings'] = [w for w in report['warnings']
+                                  if any(token.search(str(w.get(f, ''))) for f in fields)]
+            report['filter'] = dict(signal=signal, matched=len(report['warnings']), total=total)
         errors = [w for w in report['warnings'] if w['severity'] == 'error']
         if errors:
             report.update(status='error', file=errors[0]['file'], line=errors[0]['line'], message=errors[0]['message'])

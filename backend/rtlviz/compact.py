@@ -90,6 +90,15 @@ def compact(facts):
                      ('diagnostics', 'LINT')]:
         items = facts.get(key, [])
         if isinstance(items, list):
+            if key == 'nodes':
+                # Anonymous frontend cells ($add/$mux pins) are noise for an
+                # agent; registers and named nets carry the facts.
+                kept = [i for i in items if not (isinstance(i, dict) and str(i.get('name', '')).startswith('$')
+                                                 and not i.get('register'))]
+                if len(kept) < len(items):
+                    lines.append(f'NODES omitted={len(items) - len(kept)} anonymous combinational cell pins '
+                                 '(use the CLI JSON for every node)')
+                items = kept
             lines.extend(tag + ' ' + dense(item) for item in items)
     # Preserve additional evidence (including future per-fact statuses) without
     # teaching the renderer new analysis rules for every accepted phase.
@@ -101,6 +110,27 @@ def compact(facts):
         if key not in handled and key not in {'config_snapshot', 'primary', 'pages', 'input_manifest'}:
             lines.append(key.upper() + ' ' + dense(item))
     return '\n'.join(lines)
+
+
+def page_text(text, offset=0, limit=8000):
+    """Line-based paging over the full compact text: page starting at line
+    `offset`, capped like cap_text, with the next offset when more remains."""
+    lines = text.split('\n')
+    if offset < 0 or (offset and offset >= len(lines)):
+        raise ValueError(f'request:0: offset {offset} outside 0..{len(lines) - 1}')
+    rest = lines[offset:]
+    out, size = [], 0
+    for line in rest:
+        if out and size + len(line) + 1 > limit - 200:
+            break
+        out.append(line[:limit - 200])
+        size += len(out[-1]) + 1
+    shown = len(out)
+    header = [f'PAGE lines {offset}..{offset + shown - 1} of {len(lines)}'] if offset else []
+    if offset + shown < len(lines):
+        out.append(f'TRUNCATED: {len(lines) - offset - shown} more lines; call again with offset={offset + shown} '
+                   'for the next page, or narrow the signal/module/depth.')
+    return '\n'.join(header + out)
 
 
 def cap_text(text, limit=8000):
