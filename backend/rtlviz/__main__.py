@@ -25,7 +25,7 @@ def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
     query_commands = {'path', 'cone', 'load'}
-    for command in ('elaborate', 'gen', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load'):
+    for command in ('elaborate', 'gen', 'regmap', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -42,7 +42,7 @@ def main() -> int:
         if command == 'analyze':
             cli.add_argument('--module')
             cli.add_argument('--analysis-timeout', type=float, default=5.0)
-        if command == 'gen' or command in query_commands:
+        if command in ('gen', 'regmap') or command in query_commands:
             cli.add_argument('--fsm', action='store_true', help='Add dedicated FSM analysis to module pages')
             cli.add_argument('--out', type=Path)
             cli.add_argument('--module')
@@ -50,6 +50,10 @@ def main() -> int:
             cli.add_argument('--max-diagram-nodes', type=int)
             cli.add_argument('--require-fresh', action='store_true')
             cli.add_argument('--fresh-timeout', type=float)
+        if command in ('gen', 'regmap'):
+            cli.add_argument('--regmap', action='store_true', help='Enable P8 register maps [v2]')
+            cli.add_argument('--driver-dir', type=Path, help='PyRPL hardware_modules directory [v2]')
+            cli.add_argument('--bus-base', type=lambda value: int(value, 0), help='User-supplied CPU bus base [v2]')
         if command in query_commands:
             cli.add_argument('--deep', action='store_true')
             cli.add_argument('--no-budget', action='store_true')
@@ -92,16 +96,21 @@ def main() -> int:
         if args.config:
             root = args.config.resolve().parent
         config_path = args.config or (root / 'rtlviz.yaml' if (root / 'rtlviz.yaml').exists() else None)
-        config = load_config(config_path) if config_path else effective_config({})
-        unavailable = unavailable_features(config)
+        enable_regmap = args.command == 'regmap' or getattr(args, 'regmap', False)
+        if getattr(args, 'driver_dir', None) is not None and not enable_regmap:
+            raise ConfigError('--driver-dir requires regmap or gen --regmap [v2]')
+        if getattr(args, 'bus_base', None) is not None and not enable_regmap:
+            raise ConfigError('--bus-base requires regmap or gen --regmap [v2]')
+        config = load_config(config_path, allow_regmap=enable_regmap) if config_path else effective_config({})
+        unavailable = unavailable_features(config, allow_regmap=enable_regmap)
         if unavailable:
             raise ConfigError('; '.join(unavailable))
-        if (args.command == 'gen' or args.command in query_commands) and args.max_diagram_nodes is not None:
+        if (args.command in ('gen', 'regmap') or args.command in query_commands) and args.max_diagram_nodes is not None:
             if args.max_diagram_nodes < 1:
                 raise ConfigError('max diagram nodes must be positive')
             config['maxDiagramNodes'] = args.max_diagram_nodes
         files = args.files or (resolve_files(config_path, config.get('files', [])) if config_path else [])
-        top = (args.top or (args.module or config.get('working_top') if args.command in {'gen', 'analyze'} | query_commands else None)
+        top = (args.top or (args.module or config.get('working_top') if args.command in {'gen', 'regmap', 'analyze'} | query_commands else None)
                or config.get('top'))
         if args.command == 'elaborate' and (not files or not top):
             raise ConfigError('elaborate requires files and top (CLI arguments or config)')
@@ -126,7 +135,7 @@ def main() -> int:
             return run_skeleton(args, config=config, config_path=config_path, root=root, files=files,
                                 params=params, includes=includes, stubs=stubs, defines=defines,
                                 options=options)
-        if args.command == 'gen' or args.command in query_commands:
+        if args.command in ('gen', 'regmap') or args.command in query_commands:
             from .generate import generate
             from .index import WorkspaceIndex, choose_top, resolve_design, rtl_files
             module = args.module or (config.get('working_top') if not args.top else None)
@@ -197,12 +206,27 @@ def main() -> int:
                                  config_snapshot=config, top_selection=selection, **options)
                 print(json.dumps(response))
                 return 0
+            regmap_options = None
+            if enable_regmap:
+                spec = config.get('regmap', {})
+                driver_dir = args.driver_dir or (config_path.parent / spec['driver_dir']
+                                                if config_path and spec.get('driver_dir') else None)
+                from .config import validate_bus_base
+                bus_base = args.bus_base if args.bus_base is not None else spec.get('bus_base')
+                validate_bus_base(bus_base, str(config_path or 'CLI'))
+                regmap_options = dict(driver_dir=driver_dir, bus_base=bus_base)
+                config['regmap'] = {**spec, 'bus_base': bus_base}
+                if driver_dir:
+                    config['regmap']['driver_dir'] = str(driver_dir.resolve())
             response, failure = generate(files, top=top, out_dir=out, scope=scope,
                                          config_snapshot=config, top_selection=selection, include_fsm=args.fsm,
+                                         regmap_options=regmap_options,
                                          require_fresh=args.require_fresh, **options)
             response.update(top_selection=selection, unresolved_modules=missing,
                             generated_stubs=generated_stubs,
                             workspace_index=str(root / '.rtlviz/index.json'), config_snapshot=config)
+            if args.command == 'regmap' and response.get('page'):
+                response['primary'] = response['page']
             if failure:
                 print(str(failure), file=sys.stderr)
             print(json.dumps(response))
@@ -245,11 +269,11 @@ def main() -> int:
                  else 'yosys')
         location = getattr(exc, 'src', {})
         command_name = getattr(locals().get('args'), 'command', None)
-        if command_name in query_commands or (command_name is None and any(c in sys.argv[1:] for c in query_commands)):
+        if command_name in query_commands | {'regmap'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap'})):
             if not isinstance(exc, (FrontendError, ConfigError)):
-                stage = 'query'
+                stage = 'regmap' if command_name == 'regmap' else 'query'
             # Preserve located frontend/config messages in structured failures.
-            match = re.search(r'([^\s:]+\.(?:svh|sv|vh|v|yaml)):(\d+)', str(exc))
+            match = re.search(r'([^\s:]+\.(?:svh|sv|vh|v|yaml|py)):(\d+)', str(exc))
             parsed_location = dict(file=match[1], line=int(match[2])) if match else None
             selected_args = locals().get('args')
             argument_files = getattr(selected_args, 'files', [])

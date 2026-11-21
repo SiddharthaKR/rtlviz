@@ -1,0 +1,10 @@
+matches 206
+conflicts 1
+driver_only 0
+rtl_only 121
+unverified 12
+matched by instance {'ams': 4, 'hk': 3, 'iir': 15, 'iq0': 31, 'iq1': 31, 'iq2': 31, 'pid0': 16, 'pid1': 16, 'pid2': 16, 'scope': 25, 'trig': 18}
+bound instances ['ams', 'hk', 'iir', 'iq0', 'iq1', 'iq2', 'pid0', 'pid1', 'pid2', 'pwm0', 'pwm1', 'sampler', 'scope', 'trig']
+conflict scope _reset_writestate_machine 0x40100000 width/bits conflict
+unverified {'Pwm': 12}
+access {'RO': 139, 'R/W': 107, 'WO': 3}

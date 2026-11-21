@@ -83,6 +83,8 @@ def render_module(design, key, module, pages, out, sections=None):
     front = '---\n' + '\n'.join(f'{k}: {json.dumps(v, ensure_ascii=True)}' for k, v in metadata.items()) + '\n---'
     notes = ['Module view (inventory, block diagram and module-local timing); parent context not applied.',
              'Reset assumption: reset is deasserted. FSM facts require gen --fsm; register maps are unavailable in v1.']
+    if 'register_map' in design:
+        notes[1] = 'Reset assumption: reset is deasserted. Register map [v2] is enabled; see regmap.md.'
     if not module.get('connectivity_available'):
         notes[0] = 'inventory only; parent context not applied. Connectivity IR unavailable for diagrams and timing.'
     if design.get('scope') == 'standalone':
@@ -171,15 +173,25 @@ def render_module(design, key, module, pages, out, sections=None):
         parts['regs'] = '## Registers\n\n' + table(['Q', 'Width', 'Clock', 'Edge', 'Reset', 'Enable', 'Source'], rows)
         if 'paths' in timing:
             parts['paths'] = timing['paths']
+        if 'register_map' in design:
+            from .regmap_render import local_section
+            local = design['register_map']['modules'].get(key, dict(
+                entries=[], disclosures=['Register map unavailable for this revision.']))
+            parts['regmap'] = local_section(local, out, changed=changed, revision=based,
+                                           bus_base=design['register_map'].get('bus_base'))
         warnings = list(design.get('warnings', [])) + list(module.get('warnings', []))
         parts['warn'] = '## Warnings\n\n' + ('\n'.join('- ' + escape(w) for w in warnings) or 'None.')
     else:
         # Replace previous GEN facts with empty regions on a first-use failure.
         parts.update({name: '' for name in ('ports', 'params', 'hier', 'diagram', 'blocks', 'regs',
                                             'paths', 'warn')})
+        if 'register_map' in design:
+            parts['regmap'] = '## Register map [v2]\n\nUnavailable: elaboration failed.'
     generated = {name: region(name, value).encode() for name, value in parts.items()}
     path = Path(pages[key])
     prior = path if path.exists() else out / '.retired' / path.name
+    if 'register_map' not in design and prior.exists() and b'<!-- GEN:BEGIN regmap -->' in prior.read_bytes():
+        generated['regmap'] = region('regmap', '## Register map [v2]\n\nUnavailable: enable gen --regmap.').encode()
     if prior.exists():
         body = prior.read_bytes()
         # Only machine-owned frontmatter and GEN spans change. In particular,
@@ -228,7 +240,8 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
     signatures = {r['parent_type'] for r in design.get('split_results', [])}
     pages = {key: str(out / filename(key)) for key in sorted(reached - signatures)}
     previous_ir = out / 'design_ir.json'
-    previous_keys = set(json.loads(previous_ir.read_text())['modules']) if previous_ir.exists() else set()
+    previous_design = json.loads(previous_ir.read_text()) if previous_ir.exists() else {}
+    previous_keys = set(previous_design.get('modules', {}))
     # Also normalize older or caller-provided IR without mutating its facts.
     # Retain unreachable declarations explicitly; they are not active pages.
     published = {**design, 'modules': {
@@ -239,12 +252,30 @@ def render_design(design: dict, out_dir: Path) -> dict[str, str]:
     # replace a previous successful IR with half-rendered results.
     sections = timing_sections(design, pages, out)
     contents = {key: render_module(design, key, design['modules'][key], pages, out, sections) for key in pages}
+    if 'register_map' in design:
+        from .regmap_render import design_page
+        report = design['register_map']
+        regmap_body = design_page(report, out)
+        atomic_write(out / 'regmap.json', (json.dumps(report, indent=2) + '\n').encode())
+        atomic_write(out / 'regmap.md', regmap_body)
+    elif 'register_map' in previous_design:
+        # A v1 re-render must not leave previously enabled P8 facts looking
+        # current through old links. Preserve the page's MANUAL spans.
+        from .regmap_render import design_page
+        unavailable = dict(status='unavailable', modules={}, entries=[],
+                           frontend=design.get('frontend'),
+                           based_on_revision=design.get('based_on_revision'),
+                           disclosures=['Register maps disabled for this generation; enable gen --regmap.'])
+        atomic_write(out / 'regmap.md', design_page(unavailable, out))
+        atomic_write(out / 'regmap.json', (json.dumps(unavailable, indent=2) + '\n').encode())
     for key, body in contents.items():
         atomic_write(Path(pages[key]), body)
     index = '# Inventory index\n\n' + '\n'.join(
         f"- [{escape(key)}]({Path(pages[key]).name}) — " +
         ('stale' if effective(design, design['modules'][key], 'status', 'fresh') != 'fresh' else 'fresh')
         for key in pages) + '\n'
+    if 'register_map' in design:
+        index += '\n- [Register map [v2]](regmap.md)\n'
     atomic_write(out / 'index.md', index.encode())
     atomic_write(out / 'design_ir.json', (json.dumps(published, indent=2, ensure_ascii=True) + '\n').encode())
     # Retire only known generated module filenames from the prior manifest.

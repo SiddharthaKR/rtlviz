@@ -1,0 +1,13 @@
+# P8 only: deliberately outside v1 golden discovery.
+module: register_bus
+gain:
+  offset: 16
+  address_mask: 255
+  width: 8
+  access: R/W
+  fields:
+    - {lsb: 0, msb: 7}
+composed:
+  address: 16400
+  address_mask: 65535
+  instance: register_top.child

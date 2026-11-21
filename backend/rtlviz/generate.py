@@ -136,16 +136,17 @@ def failed_design(previous, *, top, request, error):
 
 
 def generate(files, *, top, out_dir, scope='full', config_snapshot=None,
-             require_fresh=False, top_selection=None, include_fsm=False, inventory_only=False, **options):
+             require_fresh=False, top_selection=None, include_fsm=False, inventory_only=False,
+             regmap_options=None, **options):
     with publication_lock(Path(out_dir).resolve()):
         return _generate(files, top=top, out_dir=out_dir, scope=scope,
                          config_snapshot=config_snapshot, require_fresh=require_fresh,
                          top_selection=top_selection, include_fsm=include_fsm,
-                         inventory_only=inventory_only, **options)
+                         inventory_only=inventory_only, regmap_options=regmap_options, **options)
 
 
 def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top_selection=None,
-              include_fsm=False, inventory_only=False, **options):
+              include_fsm=False, inventory_only=False, regmap_options=None, **options):
     out = Path(out_dir).resolve()
     previous = None
     saved = out / 'design_ir.json'
@@ -169,12 +170,13 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
         if reusable_inventory(cached, request, environment, headers) and (
                 not include_fsm or cached.get('fsm_analysis')):
             design = deepcopy(cached)
+            design.pop('register_map', None)  # Derived separately from inventory identity.
             if not include_fsm:
                 design.pop('fsm_analysis', None)
             design['config_snapshot'] = config_snapshot or {}
             if inventory_only:
                 return design, None
-            return publish_inventory(design, out, top, top_selection, options, None, require_fresh)
+            return publish_inventory(design, out, top, top_selection, options, None, require_fresh, regmap_options)
         result = elaborate(files, top=top, **options)
         design = load_design(result, top=top, scope=scope).to_dict()
         if include_fsm:
@@ -219,12 +221,20 @@ def _generate(files, *, top, out_dir, scope, config_snapshot, require_fresh, top
         if failure:
             raise failure  # Query publication never silently uses retained stale facts.
         return design, None
-    return publish_inventory(design, out, top, top_selection, options, failure, require_fresh)
+    return publish_inventory(design, out, top, top_selection, options, failure, require_fresh, regmap_options)
 
 
-def publish_inventory(design, out, top, top_selection, options, failure, require_fresh):
+def publish_inventory(design, out, top, top_selection, options, failure, require_fresh, regmap_options=None):
     design['top_selection'] = top_selection
     design['unresolved_modules'] = options.get('missing_modules', {})
+    design.pop('register_map', None)
+    if regmap_options is not None and not failure and design.get('status') == 'fresh':
+        from .regmap import register_map
+        design['register_map'] = register_map(design, **regmap_options)
+    elif regmap_options is not None:
+        design['register_map'] = dict(modules={}, entries=[], disclosures=[
+            'Register map unavailable: elaboration failed; retained inventory is not current register-map evidence.'],
+            frontend=design.get('frontend'), split_results=design.get('split_results', []))
     pages = render_design(design, out)
     stale = design['status'] != 'fresh'
     response = dict(status='error' if failure or (require_fresh and stale) else 'ok',
@@ -237,4 +247,6 @@ def publish_inventory(design, out, top, top_selection, options, failure, require
                     scope=design['scope'], warnings=design['warnings'])
     if failure:
         response.update(stage='yosys', message=str(failure))
+    if 'register_map' in design:
+        response.update(regmap=design['register_map'], page=str(out / 'regmap.md'))
     return response, failure
