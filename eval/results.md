@@ -128,3 +128,52 @@ before scoring.
     too obscure to read in a few minutes, or questions that need whole-design
     enumeration (e.g. "list every register R/W with its reset value", "every
     CDC in the top").
+
+---
+
+# P9 acceptance and hard set with MCP tools (2026-11-21)
+
+## P9 acceptance: "what drives the DAC output?" with MCP tools only
+An agent with **no source access** used only the stdio MCP tools (10 calls:
+rtl_cone ×6, rtl_ports, rtl_path, rtl_warnings, list). It returned the
+correct chain:
+`dac_dat_o ← ODDR oddr_dac_dat (dac_clk_1x) ← dac_dat_a $dff (dac_clk_1x) ← {dac_a[13],~dac_a[12:0]} ← i_dsp.dat_a_o ← dac_saturate[0] ← sum1 $sdff (adc_clk) ← presum1[14]`.
+
+It correctly refused a combined cycle count (adc_clk → dac_clk_1x), found
+the PLL parameters through rtl_ports and labelled them as its own
+inference. **Accepted.** Transcript summary: `p9-acceptance.md`.
+
+Gaps it exposed:
+- `rtl_path` on the full design times out.
+- `rtl_warnings` ignores `signal`.
+- The top-level cone is truncated by the 14-bit ODDR fan-out, so the agent
+  needed narrower calls.
+
+## Hard set, run C (MCP tools + source)
+
+| | A: no rtlviz | B: rtlviz CLI | C: MCP tools |
+|---|---|---|---|
+| Score | 10/10 | 10/10 | 10/10 |
+| Tokens | 94k | 145k | 106k |
+| Time | 175 s | 262 s | 317 s |
+
+Run C's tools covered H1/H2 (PID timing) and H3 (parameters). H4-H6 and H9
+came from the RTL:
+- `rtl_path` on the DSP and the top timed out.
+- `rtl_regmap` on the DSP hit the response cap.
+- `rtl_warnings` returned stale results after the shared freshness timeout.
+
+## Conclusion for the decision gate
+- **Correctness:** rtlviz's value showed on the trap questions in the
+  original set (alignment, unmodeled memory route, cross-domain count),
+  where it scored 10 vs 8. On the hard set a strong agent reading the RTL
+  matched it.
+- **Cost:** the tools cost more tokens and time on this design size.
+- **Scale:** the decisive limitation is scale. Every full-design timing
+  query on PyRPL timed out, and the regmap/cone responses need paging.
+  That is exactly Milestone 3 / P6 (large designs).
+- **Smaller fixes:**
+  - `rtl_warnings` signal filter
+  - paging for capped responses
+  - drop raw `$cell` nodes from the compact text
+  - `fsm --out` consistency
