@@ -25,7 +25,7 @@ def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
     query_commands = {'path', 'cone', 'load'}
-    for command in ('elaborate', 'gen', 'regmap', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load'):
+    for command in ('elaborate', 'gen', 'regmap', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load', 'lint'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -39,6 +39,9 @@ def main() -> int:
         cli.add_argument('-D', '--define', action='append', default=[])
         cli.add_argument('-G', '--param', action='append', default=[])
         cli.add_argument('--xilinx', action='store_true')
+        if command == 'lint':  # Phase 12
+            cli.add_argument('--tool', choices=['auto', 'verilator', 'iverilog'], default='auto')
+            cli.add_argument('--max', dest='max_items', type=int, default=10)
         if command == 'analyze':
             cli.add_argument('--module')
             cli.add_argument('--analysis-timeout', type=float, default=5.0)
@@ -130,6 +133,12 @@ def main() -> int:
                        include_dirs=includes, stubs=stubs, defines=defines,
                        split_modules=config.get('split_modules', {}), params=params,
                        xilinx=args.xilinx or config.get('blackbox_primitives') == 'xilinx')
+        if args.command == 'lint':
+            from .lint import lint
+            response = lint(files, top=args.top, include_dirs=includes, defines=defines, tool=args.tool,
+                            limit=args.max_items, timeout=args.timeout or config.get('timeout', 60))
+            print(json.dumps(response))
+            return 0
         if args.command in ('inst', 'tb'):
             from .skeleton import run as run_skeleton
             return run_skeleton(args, config=config, config_path=config_path, root=root, files=files,
@@ -269,9 +278,9 @@ def main() -> int:
                  else 'yosys')
         location = getattr(exc, 'src', {})
         command_name = getattr(locals().get('args'), 'command', None)
-        if command_name in query_commands | {'regmap'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap'})):
+        if command_name in query_commands | {'regmap', 'lint'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap', 'lint'})):
             if not isinstance(exc, (FrontendError, ConfigError)):
-                stage = 'regmap' if command_name == 'regmap' else 'query'
+                stage = command_name if command_name in {'regmap', 'lint'} else 'query'
             # Preserve located frontend/config messages in structured failures.
             match = re.search(r'([^\s:]+\.(?:svh|sv|vh|v|yaml|py)):(\d+)', str(exc))
             parsed_location = dict(file=match[1], line=int(match[2])) if match else None

@@ -31,3 +31,10 @@ Checks: .venv/bin/python -m pytest backend/tests
 Frontend: .venv/bin/python -m rtlviz elaborate <files...> --top <module>
 Current progress: docs/progress-report.md.
 Historical evidence/rulings: docs/phase-1-progress.md.
+
+Lint loop (P12), for any agent writing RTL or testbenches with rtlviz:
+run `.venv/bin/python -m rtlviz lint <files...> [--top T]` and fix only the
+reported lines with targeted edits; never rewrite a whole file to fix an error.
+Keep `.rtlviz/attempts.md`: per attempt, what was changed and which errors
+remain. Stop and ask the user if the same error (code + line) appears twice,
+or after 4 attempts.
