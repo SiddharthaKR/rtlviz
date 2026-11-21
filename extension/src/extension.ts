@@ -9,8 +9,9 @@ import { extendMarkdownIt, previews } from './preview';
 import type { PreviewState } from './preview';
 import { selectedSignal, tracePorts } from './queries';
 import type { QueryOptions } from './backend';
+import { diagnosticItems } from './warnings';
 
-interface Selection { root: vscode.WorkspaceFolder; source: vscode.Uri; module?: string; all: boolean; query?: QueryOptions }
+interface Selection { root: vscode.WorkspaceFolder; source: vscode.Uri; module?: string; all: boolean; query?: QueryOptions; warnings?: boolean }
 interface JobResult { result: CliResult; selection: Selection }
 const isRtl = (uri: vscode.Uri) => /\.(?:sv|v|svh|vh)$/i.test(uri.path);
 
@@ -63,14 +64,13 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
   const setWarnings = (values: (Warning | string)[], root: string) => {
     warnings.clear();
     const groups = new Map<string, vscode.Diagnostic[]>();
-    for (const value of values) {
-      if (typeof value === 'string') { output.appendLine(`Warning: ${value}`); continue; }
-      if (typeof value.file !== 'string' || typeof value.line !== 'number') { continue; }
+    for (const value of values) { if (typeof value === 'string') { output.appendLine(`Warning: ${value}`); } }
+    for (const value of diagnosticItems(values)) {
       const file = path.resolve(root, value.file);
-      const line = Math.max(0, value.line - 1);
+      const line = value.line;
       const diagnostic = new vscode.Diagnostic(new vscode.Range(line, 0, line, 1),
-        value.msg ?? value.message ?? value.code ?? 'rtlviz warning',
-        value.severity === 'error' ? vscode.DiagnosticSeverity.Error : vscode.DiagnosticSeverity.Warning);
+        value.message, value.severity === 'error' ? vscode.DiagnosticSeverity.Error :
+          value.severity === 'info' ? vscode.DiagnosticSeverity.Information : vscode.DiagnosticSeverity.Warning);
       diagnostic.source = 'rtlviz'; diagnostic.code = value.code;
       groups.set(file, [...(groups.get(file) ?? []), diagnostic]);
     }
@@ -93,16 +93,18 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
       void preview(vscode.Uri.file(primary));
     }
     if (result.status === 'error') {
+      if (completed.warnings) { setWarnings(result.warnings ?? [], completed.root.uri.fsPath); }
       setError(result.message ?? 'rtlviz generation failed');
       showFailureDiagnostic(result, completed.root.uri.fsPath);
-      if (!result.primary) { overlay(result.message); }
+      if (!result.primary && !completed.warnings) { overlay(result.message); }
     } else {
       publishedAt = Date.now(); changed.clear(); failures.clear(); status.hide();
       setWarnings(result.warnings ?? [], completed.root.uri.fsPath);
-      output.appendLine(`Generated ${result.primary} (based_on_revision ${result.based_on_revision}).`);
+      output.appendLine(completed.warnings ? 'Published source warnings.' :
+        `Generated ${result.primary} (based_on_revision ${result.based_on_revision}).`);
     }
     refresh();
-  }, error => { setError(String(error)); overlay(String(error)); });
+  }, error => { setError(String(error)); if (!selection?.warnings) { overlay(String(error)); } });
 
   const optionsFor = async (s: Selection): Promise<GenerateOptions> => {
     const settings = config(s.source);
@@ -111,13 +113,14 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     if (s.all && !hasConfig) {
       throw new Error('Generate All requires workspace-root rtlviz.yaml with files and top. Use Show Architecture for a standalone module.');
     }
-    return { query: s.query, config: hasConfig ? configFile : undefined,
+    return { warnings: s.warnings, query: s.query, config: hasConfig ? configFile : undefined,
       files: hasConfig ? undefined : [s.source.fsPath], module: s.all ? undefined : s.module,
       outDir: outDir(s), yosysPath: settings.get<string>('yosysPath', 'yosys'),
       maxDiagramNodes: settings.get<number>('maxDiagramNodes', 30) };
   };
   const submit = (s: Selection, delay: number) => {
-    overlay(); markDiagnosticsStale();
+    if (!s.warnings) { overlay(); }
+    markDiagnosticsStale();
     runner.submit(async signal => {
       const options = await optionsFor(s);
       buildArgs(options);
@@ -214,6 +217,18 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
     command('rtlviz.tracePath', () => queryCommand('path')),
     command('rtlviz.showDrivers', () => queryCommand('cone')),
     command('rtlviz.showLoads', () => queryCommand('load')),
+    command('rtlviz.checkWarnings', async () => {
+      const editor = vscode.window.activeTextEditor;
+      const root = editor && vscode.workspace.getWorkspaceFolder(editor.document.uri);
+      if (!editor || !root || !isRtl(editor.document.uri)) { throw new Error('Open an RTL file in a workspace.'); }
+      if (editor.document.isDirty) { throw new Error('Save the RTL file before checking warnings.'); }
+      const module = moduleAtLine(editor.document.getText(), editor.selection.active.line)?.name;
+      if (!module) { throw new Error('Place the cursor inside a module.'); }
+      const version = ++commandVersion; runner.cancel(); await runner.whenIdle();
+      if (version !== commandVersion) { return; }
+      selection = { root, source: editor.document.uri, module, all: false, warnings: true };
+      changed.clear(); submit(selection, 0);
+    }),
     command('rtlviz.openIndex', async () => {
       const source = vscode.window.activeTextEditor?.document.uri ?? selection?.source ?? vscode.workspace.workspaceFolders?.[0]?.uri;
       const root = source && vscode.workspace.getWorkspaceFolder(source);
@@ -235,7 +250,7 @@ export function activate(context: vscode.ExtensionContext): { extendMarkdownIt: 
       changed.add(document.uri.fsPath);
       runner.cancel(); // Immediate, even before the debounce and when auto-generation is off.
       if (config(s.source).get<boolean>('autoGenerateOnSave', true)) { submit(s, 500); }
-      else { markDiagnosticsStale(); overlay(undefined, true); }
+      else { markDiagnosticsStale(); if (!s.warnings) { overlay(undefined, true); } }
     }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (selection && event.affectsConfiguration('rtlviz', selection.source)) { submit(selection, 0); }

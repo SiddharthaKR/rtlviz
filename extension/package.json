@@ -28,7 +28,8 @@
       { "command": "rtlviz.showOutput", "title": "rtlviz: Show Output" },
       { "command": "rtlviz.tracePath", "title": "rtlviz: Trace path" },
       { "command": "rtlviz.showDrivers", "title": "rtlviz: Show drivers (cone)" },
-      { "command": "rtlviz.showLoads", "title": "rtlviz: Show loads" }
+      { "command": "rtlviz.showLoads", "title": "rtlviz: Show loads" },
+      { "command": "rtlviz.checkWarnings", "title": "rtlviz: Check warnings [v2]" }
     ],
     "menus": {
       "editor/context": [

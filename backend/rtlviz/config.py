@@ -32,10 +32,12 @@ DEFERRED = {'regmap', 'port_qformats', 'analysis_budgets', 'clock_groups',
 REGMAP_V2_CATEGORIES = {'driver_dir': 'semantic', 'bus_base': 'assumptions'}
 
 
-def unavailable_features(values, *, allow_regmap=False):
+def unavailable_features(values, *, allow_regmap=False, allow_warnings=False):
     keys = sorted(DEFERRED.intersection(values))
     if allow_regmap and 'regmap' in keys:
         keys.remove('regmap')
+    if allow_warnings and 'clock_groups' in keys:
+        keys.remove('clock_groups')
     if isinstance(values.get('working_top'), str) and '.' in values['working_top']:
         keys.append('inherited working_top')
     return [f'{key}: unavailable in v1' for key in keys]
@@ -49,7 +51,7 @@ def effective_config(values):
                   output_dir='docs/rtlviz'), **values}
 
 
-def load_config(path: Path, *, allow_regmap=False) -> dict:
+def load_config(path: Path, *, allow_regmap=False, allow_warnings=False) -> dict:
     try:
         values = yaml.safe_load(path.read_text()) or {}
     except (OSError, yaml.YAMLError) as error:
@@ -107,6 +109,10 @@ def load_config(path: Path, *, allow_regmap=False) -> dict:
                                      any(not isinstance(c, str) for c in spec['cells'])))):
             raise ConfigError(f'{path}: blocks entries accept only label and cells')
     validate_clocks(values.get('clocks', {}), path)
+    if allow_warnings and 'clock_groups' in values:
+        document = yaml.compose(path.read_text())
+        line = next(key.start_mark.line + 1 for key, _ in document.value if key.value == 'clock_groups')
+        list(clock_group_members(values['clock_groups'], f'{path}:{line}'))
     if values.get('blackbox_primitives') not in (None, 'xilinx'):
         raise ConfigError(f'{path}: blackbox_primitives must be xilinx')
     if allow_regmap and 'regmap' in values:
@@ -115,7 +121,7 @@ def load_config(path: Path, *, allow_regmap=False) -> dict:
                 ('driver_dir' in spec and (not isinstance(spec['driver_dir'], str) or not spec['driver_dir']))):
             raise ConfigError(f'{path}: regmap [v2] accepts driver_dir and bus_base only')
         validate_bus_base(spec.get('bus_base'), path)
-    unavailable = unavailable_features(values, allow_regmap=allow_regmap)
+    unavailable = unavailable_features(values, allow_regmap=allow_regmap, allow_warnings=allow_warnings)
     if unavailable:
         raise ConfigError(f'{path}: ' + '; '.join(unavailable))
     return effective_config(values)
@@ -124,6 +130,22 @@ def load_config(path: Path, *, allow_regmap=False) -> dict:
 def validate_bus_base(value, path='regmap.bus_base'):
     if value is not None and (type(value) is not int or value < 0):
         raise ConfigError(f'{path}: regmap.bus_base [v2] must be a nonnegative integer or null')
+
+
+def clock_group_members(groups, location):
+    """Validate P10 syntax; net existence needs elaborated IR and is checked later."""
+    if not isinstance(groups, dict):
+        raise ConfigError(f'{location}: clock_groups must be a mapping')
+    for name, members in groups.items():
+        if not isinstance(name, str) or not name or not isinstance(members, list) or not members:
+            raise ConfigError(f'{location}: clock_groups requires named nonempty lists of net:edge')
+        for member in members:
+            if not isinstance(member, str) or ':' not in member:
+                raise ConfigError(f'{location}: clock_groups member must be net:pos or net:neg')
+            net, edge = member.rsplit(':', 1)
+            if not net or edge not in {'pos', 'neg'}:
+                raise ConfigError(f'{location}: clock_groups invalid edge in {member}; expected pos|neg')
+            yield name, net, edge
 
 
 def validate_clocks(clocks, path='config'):

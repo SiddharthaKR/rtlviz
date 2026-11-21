@@ -25,7 +25,7 @@ def main() -> int:
     parser = JsonArgumentParser(prog='rtlviz')
     sub = parser.add_subparsers(dest='command', required=True)
     query_commands = {'path', 'cone', 'load'}
-    for command in ('elaborate', 'gen', 'regmap', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load', 'lint'):
+    for command in ('elaborate', 'gen', 'regmap', 'warnings', 'analyze', 'fsm', 'inst', 'tb', 'path', 'cone', 'load', 'lint'):
         cli = sub.add_parser(command)
         cli.add_argument('files', nargs='*', type=Path)
         cli.add_argument('--top')
@@ -38,6 +38,9 @@ def main() -> int:
         cli.add_argument('--stub', action='append', type=Path, default=[])
         cli.add_argument('-D', '--define', action='append', default=[])
         cli.add_argument('-G', '--param', action='append', default=[])
+        if command == 'warnings':
+            cli.add_argument('--params', dest='param', action='append')
+            cli.add_argument('--out', type=Path)
         cli.add_argument('--xilinx', action='store_true')
         if command == 'lint':  # Phase 12
             cli.add_argument('--tool', choices=['auto', 'verilator', 'iverilog'], default='auto')
@@ -104,8 +107,9 @@ def main() -> int:
             raise ConfigError('--driver-dir requires regmap or gen --regmap [v2]')
         if getattr(args, 'bus_base', None) is not None and not enable_regmap:
             raise ConfigError('--bus-base requires regmap or gen --regmap [v2]')
-        config = load_config(config_path, allow_regmap=enable_regmap) if config_path else effective_config({})
-        unavailable = unavailable_features(config, allow_regmap=enable_regmap)
+        config = load_config(config_path, allow_regmap=enable_regmap,
+                             allow_warnings=args.command == 'warnings') if config_path else effective_config({})
+        unavailable = unavailable_features(config, allow_regmap=enable_regmap, allow_warnings=args.command == 'warnings')
         if unavailable:
             raise ConfigError('; '.join(unavailable))
         if (args.command in ('gen', 'regmap') or args.command in query_commands) and args.max_diagram_nodes is not None:
@@ -124,6 +128,8 @@ def main() -> int:
         defines = {k: str(v) for k, v in config.get('defines', {}).items()}
         defines.update(dict(x.split('=', 1) if '=' in x else (x, '1') for x in args.define))
         params = {k: str(v) for k, v in config.get('params', {}).items()}
+        if args.command == 'warnings' and any('=' not in x for x in args.param):
+            raise ConfigError('CLI: parameters require K=V')
         params.update(dict(x.split('=', 1) for x in args.param))
         if args.timeout is not None and (not math.isfinite(args.timeout) or args.timeout <= 0):
             raise ConfigError('timeout must be a positive finite number')
@@ -139,6 +145,14 @@ def main() -> int:
                             limit=args.max_items, timeout=args.timeout or config.get('timeout', 60))
             print(json.dumps(response))
             return 0
+        if args.command == 'warnings':
+            from .warnings_cli import run
+            response = run(files, top=top, options=options, config=config, config_path=config_path, out=args.out)
+            if response['status'] == 'error':
+                prefix = f'{response["file"]}:{response["line"]}: ' if response.get('file') and response.get('line') else ''
+                print(prefix + response['message'], file=sys.stderr)
+            print(json.dumps(response))
+            return 1 if response['status'] == 'error' else 0
         if args.command in ('inst', 'tb'):
             from .skeleton import run as run_skeleton
             return run_skeleton(args, config=config, config_path=config_path, root=root, files=files,
@@ -278,17 +292,19 @@ def main() -> int:
                  else 'yosys')
         location = getattr(exc, 'src', {})
         command_name = getattr(locals().get('args'), 'command', None)
-        if command_name in query_commands | {'regmap', 'lint'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap', 'lint'})):
+        if command_name in query_commands | {'regmap', 'warnings', 'lint'} or (command_name is None and any(c in sys.argv[1:] for c in query_commands | {'regmap', 'warnings', 'lint'})):
             if not isinstance(exc, (FrontendError, ConfigError)):
-                stage = command_name if command_name in {'regmap', 'lint'} else 'query'
+                stage = command_name if command_name in {'regmap', 'warnings', 'lint'} else 'query'
             # Preserve located frontend/config messages in structured failures.
             match = re.search(r'([^\s:]+\.(?:svh|sv|vh|v|yaml|py)):(\d+)', str(exc))
             parsed_location = dict(file=match[1], line=int(match[2])) if match else None
             selected_args = locals().get('args')
             argument_files = getattr(selected_args, 'files', [])
             location = location or parsed_location or dict(
-                file=str(argument_files[0] if argument_files else getattr(selected_args, 'config', None) or 'query'), line=0)
-        print(json.dumps(dict(status='error', stage=stage, **location, **getattr(exc, 'query_result', {}),
+                file=str(argument_files[0] if argument_files else getattr(selected_args, 'config', None) or 'query'),
+                line=None if command_name == 'warnings' else 0)
+        warning_failure = {'warnings': []} if command_name == 'warnings' else {}
+        print(json.dumps(dict(status='error', stage=stage, **warning_failure, **location, **getattr(exc, 'query_result', {}),
                               disclosures=getattr(exc, 'disclosures', []),
                               message=str(exc), frontend=getattr(exc, 'frontend', None),
                               fallback_reason=getattr(exc, 'fallback_reason', None))))

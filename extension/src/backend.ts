@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 /** VS Code OutputChannel satisfies this interface; unit tests need no vscode. */
 export interface Output { append(text: string): void }
 export interface Warning {
-  file?: string; line?: number; severity?: string; code?: string; msg?: string; message?: string;
+  file?: string; line?: number; severity?: string; code?: string; kind?: string; msg?: string; message?: string; location?: string;
 }
 export interface CliResult {
   status: 'ok' | 'error';
@@ -31,8 +31,13 @@ export function parseResult(stdout: string, exitCode: number | null): CliResult 
     throw new Error('Invalid rtlviz JSON status.');
   }
   const portResult = value.status === 'ok' && Array.isArray(value.ports) && value.ports.every(p => typeof p === 'string');
+  const warningResult = value.status === 'ok' && value.command === 'warnings' &&
+    Array.isArray(value.warnings) && Array.isArray(value.registers);
+  if (value.status === 'ok' && value.command === 'warnings' && (!warningResult || exitCode !== 0)) {
+    throw new Error('Invalid warnings result or nonzero exit status.');
+  }
   if (value.status === 'ok' && portResult && exitCode !== 0) { throw new Error('Port query failed.'); }
-  if (value.status === 'ok' && !portResult && (exitCode !== 0 || typeof value.primary !== 'string' ||
+  if (value.status === 'ok' && !portResult && !warningResult && (exitCode !== 0 || typeof value.primary !== 'string' ||
       !record(value.pages) || !Object.values(value.pages).every(p => typeof p === 'string') ||
       value.stale !== false || typeof value.based_on_revision !== 'string' ||
       typeof value.current_revision !== 'string' || !Array.isArray(value.changed_files) ||
@@ -51,6 +56,7 @@ export function parseResult(stdout: string, exitCode: number | null): CliResult 
 }
 
 export interface GenerateOptions {
+  warnings?: boolean;
   query?: QueryOptions;
   files?: string[];
   module?: string;
@@ -75,12 +81,13 @@ export function buildArgs(options: GenerateOptions): string[] {
   if (!Number.isInteger(options.maxDiagramNodes) || options.maxDiagramNodes < 1) {
     throw new Error('rtlviz.maxDiagramNodes must be a positive integer.');
   }
-  const args = ['-m', 'rtlviz', options.query?.kind ?? 'gen'];
+  const args = ['-m', 'rtlviz', options.warnings ? 'warnings' : options.query?.kind ?? 'gen'];
   if (options.config) { args.push('--config', options.config); }
-  if (options.module) { args.push('--module', options.module); }
+  if (options.module) { args.push(options.warnings ? '--top' : '--module', options.module); }
   if (options.top) { args.push('--top', options.top); }
-  args.push('--out', options.outDir, '--yosys', options.yosysPath,
-    '--timeout', String(MODULE_TIMEOUT_SECONDS), '--max-diagram-nodes', String(options.maxDiagramNodes));
+  if (!options.warnings) { args.push('--out', options.outDir); }
+  args.push('--yosys', options.yosysPath, '--timeout', String(MODULE_TIMEOUT_SECONDS));
+  if (!options.warnings) { args.push('--max-diagram-nodes', String(options.maxDiagramNodes)); }
   const query = options.query;
   if (query?.listPorts) { args.push('--list-ports'); }
   else if (query) {
