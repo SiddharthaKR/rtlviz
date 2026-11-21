@@ -34,6 +34,8 @@ def main() -> int:
         cli.add_argument('--frontend', choices=['auto', 'slang', 'verilog'])
         cli.add_argument('--yosys', default='yosys')
         cli.add_argument('--timeout', type=float)
+        if command in {'gen', 'regmap', 'warnings'} | query_commands:
+            cli.add_argument('--format', choices=['json', 'compact'], default='json')
         cli.add_argument('-I', '--include-dir', action='append', type=Path, default=[])
         cli.add_argument('--stub', action='append', type=Path, default=[])
         cli.add_argument('-D', '--define', action='append', default=[])
@@ -86,7 +88,7 @@ def main() -> int:
     try:
         args = parser.parse_args()
         if args.command in query_commands:
-            if args.deep or args.no_budget or args.background or args.require_complete or args.fsm:
+            if args.deep or args.no_budget or args.background or (args.require_complete and args.format != 'compact') or args.fsm:
                 raise ConfigError('deep analysis, background refinement and FSM query refinement are unavailable in v1')
             if not args.list_ports and (not args.target or (args.command == 'path' and not args.source)):
                 raise ConfigError('path requires --from and --to; cone/load require --of')
@@ -148,6 +150,9 @@ def main() -> int:
         if args.command == 'warnings':
             from .warnings_cli import run
             response = run(files, top=top, options=options, config=config, config_path=config_path, out=args.out)
+            if args.format == 'compact':
+                from .compact import compact
+                response['compact'] = compact(response)
             if response['status'] == 'error':
                 prefix = f'{response["file"]}:{response["line"]}: ' if response.get('file') and response.get('line') else ''
                 print(prefix + response['message'], file=sys.stderr)
@@ -221,6 +226,11 @@ def main() -> int:
                                if config_path else Path('docs/rtlviz'))
             config['output_dir'] = str(out.resolve())
             config['timeout'] = options['timeout']
+            if args.format == 'compact':
+                from .compact_cli import run as run_compact
+                response = run_compact(args, files, top, scope, config, options)
+                print(json.dumps(response))
+                return 1 if response.get('status') == 'error' else 0
             if args.command in query_commands:
                 from .queries import query
                 response = query(files, top=top, out_dir=out, scope=scope,
@@ -304,10 +314,14 @@ def main() -> int:
                 file=str(argument_files[0] if argument_files else getattr(selected_args, 'config', None) or 'query'),
                 line=None if command_name == 'warnings' else 0)
         warning_failure = {'warnings': []} if command_name == 'warnings' else {}
-        print(json.dumps(dict(status='error', stage=stage, **warning_failure, **location, **getattr(exc, 'query_result', {}),
+        response = dict(status='error', stage=stage, **warning_failure, **location, **getattr(exc, 'query_result', {}),
                               disclosures=getattr(exc, 'disclosures', []),
                               message=str(exc), frontend=getattr(exc, 'frontend', None),
-                              fallback_reason=getattr(exc, 'fallback_reason', None))))
+                              fallback_reason=getattr(exc, 'fallback_reason', None))
+        if getattr(locals().get('args'), 'format', None) == 'compact':
+            from .compact import compact
+            response['compact'] = compact(response)
+        print(json.dumps(response))
         return 1
 
 

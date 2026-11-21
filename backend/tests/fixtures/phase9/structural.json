@@ -1,0 +1,29 @@
+{
+  "top": "tiny",
+  "modules": {
+    "tiny": {
+      "name": "tiny", "src": {"file": "fixture.sv", "line": 1},
+      "ports": [
+        {"name": "input_data", "direction": "input", "bits": [1], "width": 1},
+        {"name": "out", "direction": "output", "bits": [3], "width": 1}
+      ],
+      "nets": {"input_data": {"bits": [1]}, "source": {"bits": [2]}, "out": {"bits": [3]}},
+      "registers": [], "memories": [],
+      "instances": [
+        {"name": "child", "module": "leaf", "connections": {"u": [1], "y": [2]}, "blackbox": false, "parameters": {}},
+        {"name": "opaque", "module": "vendor", "connections": {"D": [2], "Q": [3]}, "blackbox": true, "parameters": {}}
+      ],
+      "cells": {
+        "child": {"type": "leaf", "directions": {"u": "input", "y": "output"}, "connections": {"u": [1], "y": [2]}, "parameters": {}, "src": {"file": "fixture.sv", "line": 2}},
+        "opaque": {"type": "vendor", "directions": {"D": "input", "Q": "output"}, "connections": {"D": [2], "Q": [3]}, "parameters": {}, "src": {"file": "fixture.sv", "line": 3}}
+      }
+    },
+    "leaf": {
+      "name": "leaf", "src": {"file": "fixture.sv", "line": 5},
+      "ports": [{"name": "u", "direction": "input", "bits": [10], "width": 1}, {"name": "y", "direction": "output", "bits": [11], "width": 1}],
+      "nets": {"u": {"bits": [10]}, "y": {"bits": [11]}},
+      "instances": [], "registers": [], "memories": [],
+      "cells": {"buffer": {"type": "$buf", "directions": {"A": "input", "Y": "output"}, "connections": {"A": [10], "Y": [11]}, "parameters": {}, "src": {"file": "fixture.sv", "line": 6}}}
+    }
+  }
+}
