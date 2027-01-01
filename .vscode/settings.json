@@ -1,0 +1,6 @@
+ {
+    "rtlviz.wslDistro": "Ubuntu-22.04",
+    "rtlviz.pythonPath": "/home/siddhartha/rtlviz/.venv/bin/python",
+    "rtlviz.yosysPath": "/home/siddhartha/tools/oss-cad-suite-20261106/bin/yosys",
+    "rtlviz.outputDir": ".rtlviz/my-pages"
+  }
